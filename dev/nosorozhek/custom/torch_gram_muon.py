@@ -30,6 +30,8 @@ def torch_gram_newton_schulz(X: Tensor, steps: int) -> Tensor:
     validate_gram_steps(steps)
     if X.ndim != 3:
         raise ValueError('Gram Newton-Schulz expects a batch of matrices')
+    if X.size(-2) == X.size(-1):
+        return optim._zeropower_via_newtonschulz5(X, steps)
     ns_coefficients = GRAM_COEFFICIENTS[:steps]
     gram_newton_schulz_reset_iterations = {GRAM_RESET_ITERATION}
     ns_epsilon = 1e-7

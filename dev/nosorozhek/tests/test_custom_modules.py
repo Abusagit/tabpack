@@ -7,6 +7,7 @@ import torch
 
 from dev.nosorozhek.custom.kernels.gram_newton_schulz import GramNewtonSchulz
 from dev.nosorozhek.custom.kernels.linear_coo import _tile_coordinates
+from dev.nosorozhek.custom.kernels.newton_schulz import NewtonSchulz
 from dev.nosorozhek.custom.torch_gram_muon import (
     TorchGramMuonAdamWPack,
     torch_gram_newton_schulz,
@@ -220,7 +221,8 @@ def test_gram_newton_schulz(shape, dtype, steps, layout):
     plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
     expected = torch_gram_newton_schulz(update, steps)
     actual = plan(update, steps)
-    assert actual.dtype == expected.dtype == torch.float16
+    expected_dtype = torch.bfloat16 if rows == columns else torch.float16
+    assert actual.dtype == expected.dtype == expected_dtype
     torch.testing.assert_close(
         actual, expected, rtol=0.01, atol=0.02 if steps == 5 else 0.002
     )
@@ -233,9 +235,10 @@ def test_gram_newton_schulz(shape, dtype, steps, layout):
         assert not actual[0].any()
 
 
-@pytest.mark.parametrize('linear_type', COO_TYPES)
+@pytest.mark.parametrize('linear_type', [TritonGroupedLinearPack, *COO_TYPES])
 @pytest.mark.parametrize(
-    'mutation', ['buffers', 'state_dict', 'replace', 'remove', 'select', 'inference']
+    'mutation',
+    ['buffers', 'state_dict', 'replace', 'remove', 'select', 'inference'],
 )
 def test_coo_layout_changes(linear_type, mutation):
     torch.manual_seed(42)
@@ -293,7 +296,12 @@ def test_coo_layout_changes(linear_type, mutation):
     actual = check()
     actual.sum().backward()
     assert custom.weight.grad is not None
-    assert len(custom._coo_cache) == 1
+    in_sizes = custom._get_prefix_sums(7)[0]
+    assert in_sizes.tolist() == [custom.max_in_features] * custom.pack_size
+    assert len(custom._prefix_cache) == 1
+    if isinstance(custom, TritonCOOLinearPack):
+        assert len(custom._coo_cache) == 1
+        assert custom._coo_specs(7)[2][2].tolist() == in_sizes.tolist()
 
 
 @pytest.mark.parametrize('linear_type', COO_TYPES)
@@ -460,7 +468,9 @@ def test_muon_interleaved_columns(algorithm, max_out, steps):
             rtol=0,
             atol=0,
         )
-        assert layers[1] in optimizers[1]._plans
+        plan = optimizers[1]._plans[layers[1]][1]
+        axis = 0 if plan.transpose else 1
+        assert plan.layouts[2][0].view(3, 2)[axis].tolist() == [8, 8]
 
 
 @pytest.mark.parametrize('algorithm', ['standard', 'gram'])
@@ -496,3 +506,118 @@ def test_muon_missing_gradient(algorithm, caplog):
     )
     assert optimizer._plans[layer] is plan
     assert not caplog.records
+
+
+@pytest.mark.parametrize('linear_type', [TritonGroupedLinearPack, *COO_TYPES])
+def test_linear_padded_input_gradient(linear_type):
+    original = nn.LinearPack(
+        in_features=[3, 8], out_features=[2, 9], pack_size=2, device='cuda'
+    )
+    with torch.no_grad():
+        original.weight.fill_(1)
+        original.bias.zero_()
+    custom = linear_type(
+        in_features=[3, 8], out_features=[2, 9], pack_size=2, device='cuda'
+    )
+    custom.load_state_dict(original.state_dict())
+    source = torch.ones(2, 7, 8, device='cuda')
+    source[0, :, 3:] = 0
+    x, y = [source.clone().requires_grad_() for _ in range(2)]
+    expected, actual = original(x), custom(y)
+    expected.sum().backward()
+    actual.sum().backward()
+    assert original.weight.grad[0, :, 3:].count_nonzero() == 0
+    assert x.grad[0, :, 3:].min() > 0
+    assert custom._get_prefix_sums(7)[0].tolist() == [8, 8]
+    for value, reference in (
+        (actual, expected), (y.grad, x.grad),
+        (custom.weight.grad, original.weight.grad),
+        (custom.bias.grad, original.bias.grad),
+    ):
+        torch.testing.assert_close(value, reference, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize('linear_type', [TritonGroupedLinearPack, *COO_TYPES])
+@pytest.mark.parametrize('activation', [torch.nn.ReLU, torch.nn.Sigmoid])
+@pytest.mark.parametrize('amp_dtype', [None, torch.bfloat16, torch.float16])
+def test_linear_backbone_parity(linear_type, activation, amp_dtype, monkeypatch):
+    torch.manual_seed(42)
+
+    def make_model():
+        return nn.TabPack(
+            n_numerical_features=2, categorical_cardinalities=[], d_out=1,
+            n_blocks=[2, 3], d_block=[32, 128], dropout=0.0, pack_size=2,
+            numerical_embeddings={
+                'type': nn.CosineEmbeddingsPack,
+                'd_embedding': [2, 4], 'init_scale': 1.0,
+            },
+            activation={'type': activation},
+        ).cuda()
+
+    original = make_model()
+    with monkeypatch.context() as patch:
+        patch.setattr(nn, 'LinearPack', linear_type)
+        custom = make_model()
+    custom.load_state_dict(original.state_dict())
+    source = torch.randn(17, 2, device='cuda')
+    x, y = [source.clone().requires_grad_() for _ in range(2)]
+    context = (
+        contextlib.nullcontext() if amp_dtype is None
+        else torch.autocast('cuda', dtype=amp_dtype)
+    )
+    with context:
+        expected = original(x_num=x, x_cat=None)
+        actual = custom(x_num=y, x_cat=None)
+    gradient = torch.randn_like(expected)
+    expected.backward(gradient)
+    actual.backward(gradient)
+    rtol, atol = (1e-4, 2e-4) if amp_dtype is None else (0.01, 0.02)
+    for value, reference in (
+        (actual, expected), (y.grad, x.grad),
+        *[
+            (p.grad, q.grad)
+            for p, q in zip(custom.parameters(), original.parameters(), strict=True)
+        ],
+    ):
+        torch.testing.assert_close(value, reference, rtol=rtol, atol=atol)
+
+
+@pytest.mark.parametrize('columns', [32, 48])
+@pytest.mark.parametrize('steps', [0, 5])
+def test_gram_square_dispatch(columns, steps, monkeypatch):
+    torch.manual_seed(42)
+    module = nn.LinearPack(
+        in_features=columns, out_features=32, pack_size=2, device='cuda'
+    )
+    update = torch.randn_like(module.weight)
+    before = update.clone()
+    calls = []
+    torch_regular = optim._zeropower_via_newtonschulz5
+    triton_regular = NewtonSchulz.__call__
+
+    def reference(update, steps):
+        calls.append('torch')
+        return torch_regular(update, steps)
+
+    def grouped(self, update, steps):
+        calls.append('triton')
+        return triton_regular(self, update, steps)
+
+    monkeypatch.setattr(optim, '_zeropower_via_newtonschulz5', reference)
+    monkeypatch.setattr(NewtonSchulz, '__call__', grouped)
+    plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
+    expected = torch_gram_newton_schulz(update, steps)
+    actual = plan(update, steps)
+    if columns == 32:
+        assert calls == ['torch', 'triton']
+        assert actual.dtype == expected.dtype == torch.bfloat16
+        torch.testing.assert_close(
+            expected, torch_regular(update, steps), rtol=0, atol=0
+        )
+        torch.testing.assert_close(
+            actual, triton_regular(plan, update, steps), rtol=0, atol=0
+        )
+    else:
+        assert not calls
+        assert actual.dtype == expected.dtype == torch.float16
+    torch.testing.assert_close(update, before, rtol=0, atol=0)

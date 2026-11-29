@@ -21,6 +21,8 @@ class GramNewtonSchulz(NewtonSchulz):
         validate_gram_steps(steps)
         if update.ndim != 3:
             raise ValueError('Gram Newton-Schulz expects a batch of matrices')
+        if update.size(-2) == update.size(-1):
+            return super().__call__(update, steps)
         x = update.float()
         x = x / (x.norm(dim=(-2, -1), keepdim=True) + 1e-7)
         x = x.half()

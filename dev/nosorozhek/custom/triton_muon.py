@@ -6,9 +6,10 @@ from torch import Tensor
 
 from tabpackage import nn, optim
 
+from .gram_utils import validate_gram_steps
 from .kernels.gram_newton_schulz import GramNewtonSchulz
 from .kernels.newton_schulz import NewtonSchulz
-from .torch_gram_muon import torch_gram_newton_schulz, validate_gram_steps
+from .torch_gram_muon import torch_gram_newton_schulz
 
 
 _logger = logging.getLogger(__name__)

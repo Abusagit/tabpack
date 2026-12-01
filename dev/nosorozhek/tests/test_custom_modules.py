@@ -5,11 +5,13 @@ import contextlib
 import pytest
 import torch
 
+from dev.nosorozhek.custom.gram_utils import estimate_newton_schulz_flops
 from dev.nosorozhek.custom.kernels.gram_newton_schulz import GramNewtonSchulz
 from dev.nosorozhek.custom.kernels.linear_coo import _tile_coordinates
 from dev.nosorozhek.custom.kernels.newton_schulz import NewtonSchulz
 from dev.nosorozhek.custom.torch_gram_muon import (
     TorchGramMuonAdamWPack,
+    _torch_gram_newton_schulz,
     torch_gram_newton_schulz,
 )
 from dev.nosorozhek.custom.triton_linear_coo import (
@@ -30,6 +32,12 @@ PACK_SHAPES = [
     (200, 32, 48),
 ]
 COO_TYPES = [TritonCOOLinearPack, TritonCOOLinearPackZ, TritonCOOLinearPackHilbert]
+
+
+def _gram_reference(plan, update, steps):
+    regular, gram = estimate_newton_schulz_flops(plan.gemm_flops, steps)
+    fn = _torch_gram_newton_schulz if gram < regular else optim._zeropower_via_newtonschulz5
+    return fn(update, steps)
 
 
 @pytest.fixture(params=[False, True])
@@ -153,6 +161,11 @@ def test_muon_pack(
             (TritonMuonAdamWPack, custom),
         )
     ]
+    if algorithm == 'gram':
+        plan = GramNewtonSchulz(custom, custom.weight.device, (64, 64, 64, 4, 2))
+        optimizers[0]._zeropower_via_newtonschulz5 = (
+            lambda update, steps: _gram_reference(plan, update, steps)
+        )
     rows = torch.arange(max_out_features, device='cuda')[None, :, None]
     columns = torch.arange(max_in_features, device='cuda')[None, None, :]
     mask = (rows < torch.tensor(out_features, device='cuda')[:, None, None]) & (
@@ -219,9 +232,10 @@ def test_gram_newton_schulz(shape, dtype, steps, layout):
         update[0].zero_()
     before = update.clone()
     plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
-    expected = torch_gram_newton_schulz(update, steps)
+    expected = _gram_reference(plan, update, steps)
     actual = plan(update, steps)
-    expected_dtype = torch.bfloat16 if rows == columns else torch.float16
+    regular, gram = estimate_newton_schulz_flops(plan.gemm_flops, steps)
+    expected_dtype = torch.float16 if gram < regular else torch.bfloat16
     assert actual.dtype == expected.dtype == expected_dtype
     torch.testing.assert_close(
         actual, expected, rtol=0.01, atol=0.02 if steps == 5 else 0.002
@@ -450,6 +464,11 @@ def test_muon_interleaved_columns(algorithm, max_out, steps):
                 optimizer.replace(pack_idx=idx, module=layer)
             layers[1].load_state_dict(layers[0].state_dict())
             assert not optimizers[1]._plans
+        if algorithm == 'gram':
+            plan = GramNewtonSchulz(layers[1], layers[1].weight.device, (64, 64, 64, 4, 2))
+            optimizers[0]._zeropower_via_newtonschulz5 = (
+                lambda update, steps: _gram_reference(plan, update, steps)
+            )
         gradient = torch.randn_like(layers[0].weight)
         gradient[0].zero_()
         columns = slice(6, 7) if replaced else slice(4, 6)
@@ -582,9 +601,9 @@ def test_linear_backbone_parity(linear_type, activation, amp_dtype, monkeypatch)
         torch.testing.assert_close(value, reference, rtol=rtol, atol=atol)
 
 
-@pytest.mark.parametrize('columns', [32, 48])
-@pytest.mark.parametrize('steps', [0, 5])
-def test_gram_square_dispatch(columns, steps, monkeypatch):
+@pytest.mark.parametrize('columns', [32, 48, 64, 160])
+@pytest.mark.parametrize('steps', [0, 1, 2, 3, 5])
+def test_gram_flop_dispatch(columns, steps, monkeypatch):
     torch.manual_seed(42)
     module = nn.LinearPack(
         in_features=columns, out_features=32, pack_size=2, device='cuda'
@@ -605,19 +624,40 @@ def test_gram_square_dispatch(columns, steps, monkeypatch):
 
     monkeypatch.setattr(optim, '_zeropower_via_newtonschulz5', reference)
     monkeypatch.setattr(NewtonSchulz, '__call__', grouped)
+    expected_torch = torch_gram_newton_schulz(update, steps)
+    torch_fallback = steps <= 1 or columns <= 48
+    assert calls == (['torch'] if torch_fallback else [])
+    fn = torch_regular if torch_fallback else _torch_gram_newton_schulz
+    torch.testing.assert_close(expected_torch, fn(update, steps), rtol=0, atol=0)
+    calls.clear()
+
     plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
-    expected = torch_gram_newton_schulz(update, steps)
     actual = plan(update, steps)
-    if columns == 32:
-        assert calls == ['torch', 'triton']
-        assert actual.dtype == expected.dtype == torch.bfloat16
-        torch.testing.assert_close(
-            expected, torch_regular(update, steps), rtol=0, atol=0
-        )
-        torch.testing.assert_close(
-            actual, triton_regular(plan, update, steps), rtol=0, atol=0
-        )
-    else:
-        assert not calls
-        assert actual.dtype == expected.dtype == torch.float16
+    triton_fallback = steps <= 1 or columns == 32
+    assert calls == (['triton'] if triton_fallback else [])
+    expected = (torch_regular if triton_fallback else _torch_gram_newton_schulz)(update, steps)
+    assert actual.dtype == (torch.bfloat16 if triton_fallback else torch.float16)
+    torch.testing.assert_close(actual, expected, rtol=.01, atol=.02 if steps == 5 else .002)
     torch.testing.assert_close(update, before, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize('steps,ns_count,gram_count', [
+    (0, 0, 0), (1, 3, 3), (2, 6, 7), (3, 9, 10), (4, 12, 14), (5, 15, 18),
+])
+def test_gram_flop_iteration_counts(steps, ns_count, gram_count):
+    assert estimate_newton_schulz_flops((1, 1, 1), steps) == (ns_count, gram_count)
+
+
+def test_gram_square_capacity_uses_active_shapes():
+    module = nn.LinearPack(
+        in_features=128, out_features=[32, 32], max_out_features=128,
+        pack_size=2, device='cuda',
+    )
+    update = torch.randn_like(module.weight)
+    update[:, 32:] = 0
+    plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
+    regular, gram = estimate_newton_schulz_flops(plan.gemm_flops, 5)
+    assert gram < regular
+    actual = plan(update, 5)
+    assert actual.dtype == torch.float16
+    torch.testing.assert_close(actual, _torch_gram_newton_schulz(update, 5), rtol=.01, atol=.02)

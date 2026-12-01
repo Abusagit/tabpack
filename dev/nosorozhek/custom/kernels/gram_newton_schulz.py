@@ -5,10 +5,10 @@ from __future__ import annotations
 import torch
 from torch import Tensor
 
-from ..torch_gram_muon import (
+from ..gram_utils import (
     GRAM_COEFFICIENTS,
     GRAM_RESET_ITERATION,
-    validate_gram_steps,
+    estimate_newton_schulz_flops,
 )
 from .newton_schulz import NewtonSchulz
 
@@ -18,10 +18,12 @@ class GramNewtonSchulz(NewtonSchulz):
 
     @torch._dynamo.disable
     def __call__(self, update: Tensor, steps: int) -> Tensor:
-        validate_gram_steps(steps)
+        regular_flops, gram_flops = estimate_newton_schulz_flops(
+            self.gemm_flops, steps
+        )
         if update.ndim != 3:
             raise ValueError('Gram Newton-Schulz expects a batch of matrices')
-        if update.size(-2) == update.size(-1):
+        if gram_flops >= regular_flops:
             return super().__call__(update, steps)
         x = update.float()
         x = x / (x.norm(dim=(-2, -1), keepdim=True) + 1e-7)

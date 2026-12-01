@@ -7,31 +7,31 @@ import torch
 from torch import Tensor
 from tabpackage import optim
 
-GRAM_COEFFICIENTS = (
-    (4.0848, -6.8946, 2.9270),
-    (3.9505, -6.3029, 2.6377),
-    (3.7418, -5.5913, 2.3037),
-    (2.8769, -3.1427, 1.2046),
-    (2.8366, -3.0525, 1.2012),
+from .gram_utils import (
+    GRAM_COEFFICIENTS,
+    GRAM_RESET_ITERATION,
+    estimate_newton_schulz_flops,
+    validate_gram_steps,
 )
-GRAM_RESET_ITERATION = 2
 
 
-def validate_gram_steps(steps: int) -> None:
-    if not isinstance(steps, int) or not 0 <= steps <= len(GRAM_COEFFICIENTS):
-        raise ValueError(
-            f'Gram Newton-Schulz requires 0 to {len(GRAM_COEFFICIENTS)} steps'
-        )
+def torch_gram_newton_schulz(X: Tensor, steps: int) -> Tensor:
+    if X.ndim != 3:
+        raise ValueError('Gram Newton-Schulz expects a batch of matrices')
+    m, n = sorted(X.shape[-2:])
+    rectangular = 2 * X.shape[0] * m * m * n
+    square = 2 * X.shape[0] * m * m * m
+    regular, gram = estimate_newton_schulz_flops(
+        (rectangular, square, rectangular), steps
+    )
+    if gram >= regular:
+        return optim._zeropower_via_newtonschulz5(X, steps)
+    return _torch_gram_newton_schulz(X, steps)
 
 # fmt: off
 # ruff: noqa: E501
-def torch_gram_newton_schulz(X: Tensor, steps: int) -> Tensor:
-    """Orthogonalize a batch of updates whose padded entries are zero."""
-    validate_gram_steps(steps)
-    if X.ndim != 3:
-        raise ValueError('Gram Newton-Schulz expects a batch of matrices')
-    if X.size(-2) == X.size(-1):
-        return optim._zeropower_via_newtonschulz5(X, steps)
+def _torch_gram_newton_schulz(X: Tensor, steps: int) -> Tensor:
+    """Gram reference without dispatch, for checking the selected Triton algorithm."""
     ns_coefficients = GRAM_COEFFICIENTS[:steps]
     gram_newton_schulz_reset_iterations = {GRAM_RESET_ITERATION}
     ns_epsilon = 1e-7

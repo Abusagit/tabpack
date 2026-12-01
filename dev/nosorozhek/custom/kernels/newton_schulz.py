@@ -104,7 +104,8 @@ class NewtonSchulz:
         self.transpose = module.max_out_features > module.max_in_features
         if self.transpose:
             rows, cols = cols, rows
-        block_m, block_n, _, _, _ = options
+        block_m, block_n, block_k, _, _ = options
+        gemm_flops = []
 
         def layout(
             m: list[int], n: list[int], k: list[int]
@@ -113,6 +114,12 @@ class NewtonSchulz:
                 triton.cdiv(r, block_m) * triton.cdiv(c, block_n) for r, c in zip(m, n)
             )
             prefix = list(accumulate(counts, initial=0))
+            gemm_flops.append(sum(
+                2 * triton.cdiv(r, block_m) * block_m
+                * triton.cdiv(c, block_n) * block_n
+                * triton.cdiv(d, block_k) * block_k
+                for r, c, d in zip(m, n, k)
+            ))
             return (
                 torch.tensor([m, n, k], dtype=torch.int32, device=device),
                 torch.tensor(prefix, dtype=torch.int32, device=device),
@@ -124,6 +131,7 @@ class NewtonSchulz:
             layout(rows, rows, rows),
             layout(rows, cols, rows),
         )
+        self.gemm_flops = tuple(gemm_flops)
 
     def __call__(self, update: Tensor, steps: int) -> Tensor:
         x = update.bfloat16()

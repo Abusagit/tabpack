@@ -24,11 +24,11 @@ from dev.nosorozhek.custom.triton_linear_coo import (
 from dev.nosorozhek.custom.triton_linear_pack import TritonGroupedLinearPack
 from dev.nosorozhek.custom.triton_muon import TritonMuonAdamWPack
 
-# CONFIG_PATH = Path('dev/nosorozhek/configs/diverse_california.json')
-CONFIG_PATH = Path('common/configs/maps_routing.json')
+CONFIG_PATH = Path('common/configs/california_diverse_768.json')
+# CONFIG_PATH = Path('common/configs/maps_routing.json')
 OUTPUT_DIR: Path
 
-WARMUPS = 1
+_ORIGINAL_LINEAR = common.run.tabpackage.nn.LinearPack
 
 class LinearCases(tuple, Enum):
     Original = ('', None)
@@ -82,53 +82,47 @@ class SkipUpdates(Enum):
         return self.value
 
 
-Case = tuple[str, tuple[dict[str, Any] | None, dict[str, Any] | None, SkipUpdates]]
-EXTRA_CASES: list[Case] = []
+class CosineCases(tuple, Enum):
+    Original = ('', False)
+    Compact = ('compact-embeddings', True)
 
 
-REPEATS = 10
+REPEATS = 40
 COMPILE_MODEL = True
 CASE_CONFIGS = [
-    (LinearCases.Original, MuonCases.Original, SkipUpdates.NoSkip),
-    (LinearCases.COO, MuonCases.Original, SkipUpdates.NoSkip),
-    (LinearCases.COOZ, MuonCases.Original, SkipUpdates.NoSkip),
-    (LinearCases.COOHilbert, MuonCases.Original, SkipUpdates.NoSkip),
-    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip),
-    (LinearCases.Triton, MuonCases.TorchGram, SkipUpdates.NoSkip),
-    (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip),
-    (LinearCases.Triton, MuonCases.GramGraph, SkipUpdates.NoSkip),
+    (LinearCases.Original, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
+    # (LinearCases.COO, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
+    # (LinearCases.COOZ, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
+    # (LinearCases.COOHilbert, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
+    # (LinearCases.Triton, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
+    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip, CosineCases.Original),
+    # (LinearCases.Triton, MuonCases.TorchGram, SkipUpdates.NoSkip, CosineCases.Original),
+    (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip, CosineCases.Original),
+    (LinearCases.Triton, MuonCases.GramGraph, SkipUpdates.NoSkip, CosineCases.Original),
+    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip, CosineCases.Compact),
+    (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip, CosineCases.Compact),
 ]
-
-BENCHMARKS: list[Case] = [
-    (
-        '-'.join(
-            filter(
-                None,
-                (
-                    linear_name,
-                    muon_name,
-                    'skip' if skip_zero_updates else 'noskip',
-                ),
-            )
-        ),
-        (linear, muon, skip_zero_updates),
-    )
-    for (linear_name, linear), (muon_name, muon), skip_zero_updates in CASE_CONFIGS
-] + EXTRA_CASES
 
 
 def _install_case(
     linear: dict[str, Any] | None,
     muon: dict[str, Any] | None,
     skip_zero_updates: SkipUpdates,
+    compact_embeddings: bool = False,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def variant(kwargs: dict[str, Any]) -> dict[str, Any]:
+        from dev.nosorozhek.custom.triton_cosine_embeddings import (
+            install_model_replacements,
+        )
+
+        common.run.tabpackage.nn.LinearPack = _ORIGINAL_LINEAR
         if linear is not None:
             linear_options = dict(linear)
             linear_type = linear_options.pop('type', TritonGroupedLinearPack)
             for key, value in linear_options.items():
                 setattr(linear_type, key, value)
             common.run.tabpackage.nn.LinearPack = linear_type
+        install_model_replacements(compact_embeddings=compact_embeddings)
 
         optimizer = {
             **kwargs['optimizer'],
@@ -148,6 +142,27 @@ def _install_case(
 
 def _case_variant(name: str) -> str:
     return f'case_{name.replace("-", "_")}'
+
+
+BENCHMARKS = [
+    (
+        '-'.join(
+            filter(
+                None,
+                (
+                    linear_name,
+                    muon_name,
+                    'skip' if skip_zero_updates else 'noskip',
+                    cosine_name,
+                ),
+            )
+        ),
+        _install_case(linear, muon, skip_zero_updates, compact_embeddings),
+    )
+    for (linear_name, linear), (muon_name, muon), skip_zero_updates, (
+        cosine_name, compact_embeddings
+    ) in CASE_CONFIGS
+]
 
 
 def _checkpoint_path(name: str, trace: bool = False) -> Path:
@@ -177,10 +192,11 @@ def _run_case(
     output_root: Path,
     checkpoint: Path,
     force: bool,
+    options: dict[str, Any] | None = None,
 ) -> None:
-    linear, muon, skip_zero_updates = dict(BENCHMARKS)[name]
+    options = dict(options or {})
     variant = _case_variant(name)
-    common.run.VARIANTS[variant] = _install_case(linear, muon, skip_zero_updates)
+    common.run.VARIANTS[variant] = dict(BENCHMARKS)[name]
 
     rows = [] if force else _read_checkpoint(checkpoint)
     completed = {(int(row['round']), int(row['rep'])) for row in rows}
@@ -188,10 +204,24 @@ def _run_case(
     config.update(
         dataset=config.get('dataset', 'california-sklearn'),
         compile_model=COMPILE_MODEL,
-        max_epochs=1 if trace else config.get('max_epochs'),
-        profile_epoch=1,
         name=f'{config.get("name", config_path.stem)}-{name}',
     )
+    profile = options.get('profile', 'torch' if trace else 'none')
+    repetitions_total = options.get('repeats', REPEATS)
+    if options.get('num_steps', config.get('num_steps')) is not None:
+        run_kind = 'step-budget'
+    elif profile == 'none' or options.get('full_training'):
+        run_kind = 'full-training'
+    else:
+        run_kind = 'profile-window'
+    settings = {'config': config, 'options': options, 'profile': profile, 'case': name}
+    settings_path = checkpoint.with_suffix('.settings.json')
+    if checkpoint.exists() and not settings_path.exists():
+        raise ValueError(
+            f'Checkpoint lacks settings metadata: {checkpoint}; '
+            'use a fresh output directory'
+        )
+    _check_settings(settings_path, settings)
     with tempfile.NamedTemporaryFile(
         mode='w', suffix='.json', prefix='tabpack-common-', delete=False
     ) as config_file:
@@ -199,7 +229,7 @@ def _run_case(
         worker_config = Path(config_file.name)
 
     try:
-        repetitions = 1 if trace else (REPEATS + 2 - round_number) // 2
+        repetitions = 1 if trace else (repetitions_total + 2 - round_number) // 2
         for rep in range(1, repetitions + 1):
             if (round_number, rep) in completed:
                 print(f'{name} round {round_number} rep {rep}: checkpointed')
@@ -209,20 +239,25 @@ def _run_case(
             args = [
                 str(worker_config),
                 '--profile',
-                'torch' if trace else 'none',
+                profile,
                 '--variant',
                 variant,
                 '--out',
                 str(output),
             ]
-            if trace:
-                args.extend(['--steps', str(WARMUPS), '--warmup', '1'])
+            args.extend(_common_args(options))
             report = common.run.main(args)
             row = {
                 'module': name,
                 'round': round_number,
                 'rep': rep,
                 'seconds': report['train_wall_seconds'],
+                'run_kind': run_kind,
+                'profile': profile,
+                'training_loop_steps': report.get('training_loop_steps'),
+                'requested_num_steps': report.get('requested_num_steps'),
+                'training_loop_seconds': report.get('training_loop_seconds'),
+                'report': str(output / 'report.json'),
                 'rmse': (
                     report.get('ensemble_metrics', {})
                     .get('test', report.get('ensemble_metrics', {}).get('val', {}))
@@ -230,6 +265,14 @@ def _run_case(
                 ),
                 'output': str(output),
             }
+            profiling = report.get('train_profile', {})
+            row['active_steps'] = profiling.get('num_steps')
+            row['window_complete'] = profiling.get('window_complete')
+            row['window_ms'] = profiling.get('window_ms')
+            for group in ('phase_ms', 'layer_forward_ms'):
+                for component, stats in profiling.get(group, {}).items():
+                    for stat, value in stats.items():
+                        row[f'{group}.{component}.{stat}'] = value
             rows = [
                 existing
                 for existing in rows
@@ -276,13 +319,40 @@ def summarize(table: pd.DataFrame) -> pd.DataFrame:
     return summary.join(trimmed)
 
 
+def _check_settings(path: Path, settings: dict[str, Any]) -> None:
+    if path.exists():
+        if json.loads(path.read_text()) != settings:
+            raise ValueError(
+                f'Incompatible benchmark settings in {path}; '
+                'use a fresh output directory'
+            )
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp.json')
+    temporary.write_text(json.dumps(settings, sort_keys=True, indent=2) + '\n')
+    temporary.replace(path)
+
+
+def _common_args(options: dict[str, Any]) -> list[str]:
+    result = []
+    for name in (
+        'num_steps', 'steps', 'wait', 'warmup', 'repeat', 'epoch', 'max_epochs'
+    ):
+        if options.get(name) is not None:
+            result.extend(['--' + name.replace('_', '-'), str(options[name])])
+    for name in ('full_training', 'layer_timings'):
+        if options.get(name):
+            result.append('--' + name.replace('_', '-'))
+    return result
+
+
 def _aggregate_checkpoints() -> pd.DataFrame:
     tables = [
         pd.read_csv(path)
-        for path in sorted(
-            (OUTPUT_DIR / 'benchmark' / 'checkpoints' / 'full-training').glob('*.csv')
-        )
-        if not path.name.endswith('.tmp.csv') and path.stat().st_size > 0
+        for path in sorted((OUTPUT_DIR / 'benchmark' / 'checkpoints').rglob('*.csv'))
+        if 'traces' not in path.parts
+        and not path.name.endswith('.tmp.csv')
+        and path.stat().st_size > 0
     ]
     table = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
     if table.empty:
@@ -292,8 +362,27 @@ def _aggregate_checkpoints() -> pd.DataFrame:
     output_path = OUTPUT_DIR / 'benchmark.csv'
     summary_path = OUTPUT_DIR / 'benchmark_summary.csv'
     table.to_csv(output_path, index=False)
-    summary = summarize(table.dropna(subset=['seconds']))
+    groups = (
+        ['run_kind', 'profile']
+        if {'run_kind', 'profile'} <= set(table.columns) else []
+    )
+    summary = (
+        table.groupby(groups, dropna=False).apply(
+            lambda group: summarize(group.dropna(subset=['seconds']))
+        )
+        if groups else summarize(table.dropna(subset=['seconds']))
+    )
     summary.to_csv(summary_path)
+    active_columns = [
+        column for column in table
+        if column.startswith(('phase_ms.', 'layer_forward_ms.'))
+    ]
+    if active_columns:
+        table.groupby([*groups, 'module'], dropna=False)[active_columns].agg(
+            ['mean', 'std']
+        ).to_csv(
+            OUTPUT_DIR / 'benchmark_active_summary.csv'
+        )
     print(summary.to_string())
     print(f'Wrote {output_path}')
     print(f'Wrote {summary_path}')
@@ -305,6 +394,18 @@ def main() -> None:
     parser.add_argument(
         '--output-dir', type=Path, required=True, help='Benchmark output directory.'
     )
+    parser.add_argument('--config', type=Path, default=CONFIG_PATH)
+    parser.add_argument(
+        '--repeats', type=int, default=REPEATS,
+        help='Benchmark repetitions, separate from profiling --repeat cycles.',
+    )
+    parser.add_argument('--profile', choices=common.run.MODES)
+    for flag in (
+        'num-steps', 'steps', 'wait', 'warmup', 'repeat', 'epoch', 'max-epochs'
+    ):
+        parser.add_argument('--' + flag, type=int)
+    parser.add_argument('--full-training', action='store_true')
+    parser.add_argument('--layer-timings', action='store_true')
     parser.add_argument(
         '--trace', action='store_true', help='Capture common.run torch traces.'
     )
@@ -322,6 +423,27 @@ def main() -> None:
         help='Rebuild the aggregate CSVs from per-case checkpoints.',
     )
     args = parser.parse_args()
+    if args.trace and args.profile not in (None, 'torch'):
+        parser.error('--trace conflicts with --profile other than torch')
+    profile = args.profile or ('torch' if args.trace else 'none')
+    args.trace = profile == 'torch'
+    if args.layer_timings and profile != 'timing':
+        parser.error('--layer-timings requires --profile timing')
+    if args.repeats < 0:
+        parser.error('--repeats must be nonnegative')
+    for name in ('num_steps', 'repeat', 'epoch', 'max_epochs'):
+        if getattr(args, name) is not None and getattr(args, name) < 1:
+            parser.error('--' + name.replace('_', '-') + ' must be positive')
+    for name in ('steps', 'wait', 'warmup'):
+        if getattr(args, name) is not None and getattr(args, name) < 0:
+            parser.error('--' + name + ' must be nonnegative')
+    if args.steps == 0 and (args.wait or args.warmup or args.repeat not in (None, 1)):
+        parser.error('--steps 0 cannot be combined with wait/warmup/repeat')
+    options = {key: value for key, value in vars(args).items() if key in (
+        'num_steps', 'steps', 'wait', 'warmup', 'repeat', 'epoch', 'max_epochs',
+        'full_training', 'layer_timings', 'repeats'
+    ) and value is not None}
+    options['profile'] = profile
     global OUTPUT_DIR
     OUTPUT_DIR = args.output_dir
 
@@ -338,6 +460,10 @@ def main() -> None:
         return
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    config_identity = json.loads(args.config.read_text())
+    _check_settings(OUTPUT_DIR / 'benchmark' / 'settings.json', {
+        'config': config_identity, 'options': options, 'trace': args.trace,
+    })
     for name in selected:
         if args.case is not None:
             _checkpoint_path(name, args.trace).unlink(missing_ok=True)
@@ -353,10 +479,10 @@ def main() -> None:
                     'from pathlib import Path\n'
                     'from dev.nosorozhek.scripts.run_benchmark import _run_case\n'
                     f'_run_case({name!r}, {round_number}, {args.trace!r}, '
-                    f'Path({str(CONFIG_PATH)!r}), '
+                    f'Path({str(args.config.resolve())!r}), '
                     f'Path({str(output_root.resolve())!r}), '
                     f'Path({str(_checkpoint_path(name, args.trace).resolve())!r}), '
-                    f'{args.case is not None and round_number == 1!r})'
+                    f'{args.case is not None and round_number == 1!r}, {options!r})'
                 )
                 subprocess.run([sys.executable, '-u', '-c', worker], check=True)
     except subprocess.CalledProcessError:

@@ -34,6 +34,34 @@ def resolve_matmul_dtypes(
     return dtype, tl.float32, precision
 
 
+def resolve_cosine_dtypes(
+    x: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor,
+    scale: torch.Tensor,
+    shift: torch.Tensor,
+    cat: torch.Tensor,
+) -> torch.dtype:
+    """Validate cosine operands; elementwise autocast preserves FP32 computation."""
+    parameters = {'weight': weight, 'bias': bias, 'scale': scale, 'shift': shift}
+    operands = {'x': x, **parameters, 'cat': cat}
+    if x.device.type != 'cuda' or any(t.device != x.device for t in operands.values()):
+        raise ValueError('Triton cosine operands must be on the same CUDA device')
+    supported = (torch.float16, torch.bfloat16, torch.float32)
+    for name, tensor in (('x', x), ('cat', cat)):
+        if tensor.dtype not in supported:
+            raise TypeError(
+                f'Triton cosine {name} supports only FP16, BF16, and FP32; '
+                f'got {tensor.dtype}'
+            )
+    for name, tensor in parameters.items():
+        if tensor.dtype != torch.float32:
+            raise TypeError(
+                f'Triton cosine parameters must be FP32; {name} has {tensor.dtype}'
+            )
+    return torch.float32
+
+
 @triton.jit
 def _locate_matrix(prefix_ptr, n_matrices, program_id, SEARCH_STEPS: tl.constexpr):
     """Find the matrix that owns program_id using a specialized search depth.

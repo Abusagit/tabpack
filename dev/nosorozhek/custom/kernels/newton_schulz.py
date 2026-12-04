@@ -100,7 +100,14 @@ class NewtonSchulz:
             if module.out_features is None
             else module.out_features.tolist()
         )
-        cols = [module.max_in_features] * module.pack_size
+        cols = (
+            module.in_features.tolist()
+            if (
+                getattr(module, 'enable_dense_input_optimization', False)
+                and module.in_features is not None
+            )
+            else [module.max_in_features] * module.pack_size
+        )
         self.transpose = module.max_out_features > module.max_in_features
         if self.transpose:
             rows, cols = cols, rows

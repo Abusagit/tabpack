@@ -64,3 +64,38 @@ class GramNewtonSchulz(NewtonSchulz):
         self._gemm(q.mT if self.transpose else q, x, x, result, 2)
         x = result
         return x.mT if self.transpose else x
+
+
+class ReplayGram(GramNewtonSchulz):
+    """Replay the updates selected for Gram by the existing FLOP heuristic."""
+
+    def __init__(self, module, device, options):
+        super().__init__(module, device, options)
+        self._capture = None
+
+    def __call__(self, update: Tensor, steps: int) -> Tensor:
+        standard, gram = estimate_newton_schulz_flops(self.gemm_flops, steps)
+        if gram >= standard:
+            return super().__call__(update, steps)
+        with torch.cuda.device(update.device):
+            if steps == 0 or torch.cuda.is_current_stream_capturing():
+                return super().__call__(update, steps)
+            current = torch.cuda.current_stream()
+            key = (update.dtype, steps, current.cuda_stream)
+            if self._capture is None or self._capture[0] != key:
+                self._capture = None
+                buf = update.contiguous().clone()
+                stream = torch.cuda.Stream()
+                stream.wait_stream(current)
+                with torch.cuda.stream(stream):
+                    super().__call__(buf, steps)  # Compile before capture.
+                current.wait_stream(stream)
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph, stream=stream):
+                    output = super().__call__(buf, steps)
+                self._capture = (key, graph, buf, output)
+            else:
+                self._capture[2].copy_(update)
+            _, graph, _, output = self._capture
+            graph.replay()
+            return output

@@ -40,3 +40,15 @@ With pytest installed, run the tests from the repository root using
 ```bash
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m pytest dev/nosorozhek/tests/
 ```
+
+### Optional CUDA graph replay for Gram Muon
+
+Set `newton_schulz_algorithm='gram', gram_cuda_graph=True` on
+`TritonMuonAdamWPack`. Packs selected for Gram by the FLOP heuristic copy each fresh update into a
+persistent buffer and replay the captured orthogonalization. The first call
+pays for warmup and capture. A change in the plan, step count, input dtype,
+or CUDA stream requires a new capture. Compacted updates use the existing
+fallback. Other packs keep the existing standard fallback. Replay is disabled by default.
+
+The benchmark case is `linear-gram-graph-muon-noskip`. Compare it with
+`linear-gram-muon-noskip` on the same config.

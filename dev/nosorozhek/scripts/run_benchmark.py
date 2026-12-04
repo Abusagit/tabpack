@@ -70,6 +70,7 @@ class MuonCases(tuple, Enum):
             'newton_schulz_algorithm': 'gram',
         },
     )
+    GramGraph = ('gram-graph-muon', {'newton_schulz_algorithm': 'gram', 'gram_cuda_graph': True})
     TorchGram = ('torch-gram-muon', {'type': TorchGramMuonAdamWPack})
 
 
@@ -95,6 +96,7 @@ CASE_CONFIGS = [
     (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip),
     (LinearCases.Triton, MuonCases.TorchGram, SkipUpdates.NoSkip),
     (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip),
+    (LinearCases.Triton, MuonCases.GramGraph, SkipUpdates.NoSkip),
 ]
 
 BENCHMARKS: list[Case] = [

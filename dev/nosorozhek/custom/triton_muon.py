@@ -6,10 +6,10 @@ from torch import Tensor
 
 from tabpackage import nn, optim
 
-from .gram_utils import validate_gram_steps
-from .kernels.gram_newton_schulz import GramNewtonSchulz
+from .kernels.gram_newton_schulz import GramNewtonSchulz, ReplayGram
 from .kernels.newton_schulz import NewtonSchulz
 from .torch_gram_muon import torch_gram_newton_schulz
+from .gram_utils import validate_gram_steps
 
 
 _logger = logging.getLogger(__name__)
@@ -30,21 +30,25 @@ class TritonMuonAdamWPack(optim.MuonAdamWPack):
         return group
 
     def __init__(
-        self, *args, newton_schulz_algorithm: str = 'standard', **kwargs
+        self, *args, newton_schulz_algorithm: str = 'standard', gram_cuda_graph: bool = False, **kwargs
     ) -> None:
         if newton_schulz_algorithm not in ('standard', 'gram'):
             raise ValueError('Newton-Schulz algorithm must be standard or gram')
         self._plan_type = (
             GramNewtonSchulz if newton_schulz_algorithm == 'gram' else NewtonSchulz
         )
+        if gram_cuda_graph:
+            if newton_schulz_algorithm != 'gram':
+                raise ValueError('gram_cuda_graph requires the gram algorithm')
+            self._plan_type = ReplayGram
         self._muon_modules: list[nn.LinearPack] = []
         self._plans = {}
         super().__init__(*args, **kwargs)
-        if self._plan_type is GramNewtonSchulz:
+        if issubclass(self._plan_type, GramNewtonSchulz):
             self._zeropower_via_newtonschulz5 = torch_gram_newton_schulz
 
     def step(self, closure=None):
-        if self._plan_type is GramNewtonSchulz:
+        if issubclass(self._plan_type, GramNewtonSchulz):
             for group in self.param_groups:
                 if group['muon']:
                     validate_gram_steps(group['muon_newton_schulz_steps'])

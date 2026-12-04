@@ -661,3 +661,21 @@ def test_gram_square_capacity_uses_active_shapes():
     actual = plan(update, 5)
     assert actual.dtype == torch.float16
     torch.testing.assert_close(actual, _torch_gram_newton_schulz(update, 5), rtol=.01, atol=.02)
+
+
+@pytest.mark.parametrize('cols', [64, 4096])
+def test_shape_aware_gram_fresh_inputs(cols):
+    from dev.nosorozhek.custom.kernels.gram_newton_schulz import GramNewtonSchulz, ReplayGram
+
+    layer = nn.LinearPack(cols, [32, 64], pack_size=2, device='cuda')
+    args = (layer, layer.weight.device, (64, 64, 64, 4, 2))
+    plan, eager = ReplayGram(*args), GramNewtonSchulz(*args)
+    for steps in (5, 5, 1):
+        update = torch.randn_like(layer.weight)
+        update[0, 32:] = 0
+        actual = plan(update, steps)
+        torch.testing.assert_close(actual, eager(update, steps), rtol=0, atol=0)
+        if cols == 64:
+            assert plan._capture is None
+        elif steps == 5:
+            assert plan._capture is not None

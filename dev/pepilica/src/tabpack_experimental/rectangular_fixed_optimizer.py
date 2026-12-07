@@ -2,6 +2,7 @@
 
 import math
 from collections import OrderedDict
+from functools import partial
 
 import torch
 import triton
@@ -13,7 +14,13 @@ from tabpack_experimental.fixed_slot_matrix import (
     active_members,
     matrix_shapes,
 )
-from tabpack_experimental.optimizer_kernels import _norm_partials, _normalize
+from tabpack_experimental.gram_newton_schulz import GramNewtonSchulz
+from tabpack_experimental.optimizer_kernels import (
+    MUON_NS_COEFFICIENTS,
+    _norm_partials,
+    _normalize,
+)
+from tabpack_experimental.split_k_gram import SplitKGram
 
 
 @triton.jit
@@ -77,10 +84,17 @@ class RectangularFixedMuonAdamW:
         muon_newton_schulz_steps=5,
         muon_nesterov=True,
         tile=64,
+        gram_split_k=1,
+        newton_schulz_algorithm='standard',
     ):
         if tile not in (32, 64):
             raise ValueError('Expected tile 32 or 64')
         self.tile = tile
+        if gram_split_k not in (1, 2, 4):
+            raise ValueError('Expected 1, 2 or 4 K partitions')
+        self.gram_split_k = gram_split_k
+        if newton_schulz_algorithm not in ('standard', 'gram'):
+            raise ValueError('Expected standard or gram Newton-Schulz')
         self.shapes = matrix_shapes(shapes)
         self.widths = tuple(h for h, d in self.shapes)
         n = len(self.shapes)
@@ -106,6 +120,8 @@ class RectangularFixedMuonAdamW:
             or muon_newton_schulz_steps < 0
         ):
             raise ValueError('Invalid Newton-Schulz steps')
+        if newton_schulz_algorithm == 'gram' and muon_newton_schulz_steps > 5:
+            raise ValueError('Gram Newton-Schulz supports up to five iterations')
         self.weight, self.bias = weight, bias
         self._ptr = weight.data_ptr(), bias.data_ptr()
         self.steps, self.nesterov = muon_newton_schulz_steps, bool(muon_nesterov)
@@ -173,6 +189,11 @@ class RectangularFixedMuonAdamW:
             torch.empty(go, device=weight.device, dtype=torch.bfloat16)
             for _ in range(2)
         ]
+        self._gram_iteration = (
+            GramNewtonSchulz(self.shapes, self.desc, self.a)
+            if newton_schulz_algorithm == 'gram'
+            else None
+        )
         self.cache = OrderedDict()
 
     def _plans(self, active):
@@ -183,20 +204,31 @@ class RectangularFixedMuonAdamW:
                 for i in ids
                 for j in range(triton.cdiv(math.prod(self.shapes[i]), 2048))
             ]
+            tile = (self.tile, self.tile, 32)
+            gram_desc, square_desc, product_desc = self.products
+            if self.gram_split_k == 1:
+                gram = FixedSlotGemm(
+                    gram_desc, ids, device=self.weight.device, tile=tile
+                )
+            else:
+                gram = SplitKGram(
+                    gram_desc,
+                    ids,
+                    device=self.weight.device,
+                    tile=tile,
+                    split_k=self.gram_split_k,
+                )
+            products = (
+                gram,
+                FixedSlotGemm(square_desc, ids, device=self.weight.device, tile=tile),
+                FixedSlotGemm(product_desc, ids, device=self.weight.device, tile=tile),
+            )
             self.cache[ids] = (
                 torch.tensor(ids, device=self.weight.device, dtype=torch.int32),
                 torch.tensor(
                     chunks, device=self.weight.device, dtype=torch.int32
                 ).reshape(-1, 2),
-                tuple(
-                    FixedSlotGemm(
-                        d,
-                        ids,
-                        device=self.weight.device,
-                        tile=(self.tile, self.tile, 32),
-                    )
-                    for d in self.products
-                ),
+                products,
             )
             if len(self.cache) > 32:
                 self.cache.popitem(last=False)
@@ -250,13 +282,28 @@ class RectangularFixedMuonAdamW:
                 self.u, self.x, self.norms, self.norm_desc, chunks, 2048, num_warps=4
             )
             x, y = self.x, self.y
-            for _ in range(self.steps):
-                gram.run(x, x, self.a)
-                square.run(
-                    self.a, self.a, self.b, addend=self.a, alpha=2.0315, beta=-4.775
+            form_gram = gram.run
+            if self.steps and isinstance(gram, SplitKGram):
+                form_gram = partial(form_gram, workspace=gram.empty_workspace())
+            if self._gram_iteration is not None:
+                x = self._gram_iteration.run(
+                    x,
+                    y,
+                    self.a,
+                    self.b,
+                    active=gram.active,
+                    form_gram=form_gram,
+                    square=square,
+                    product=product,
+                    steps=self.steps,
                 )
-                product.run(self.b, x, y, addend=x, beta=3.4445)
-                x, y = y, x
+            else:
+                a, b, c = MUON_NS_COEFFICIENTS
+                for _ in range(self.steps):
+                    form_gram(x, x, self.a)
+                    square.run(self.a, self.a, self.b, addend=self.a, alpha=c, beta=b)
+                    product.run(self.b, x, y, addend=x, beta=a)
+                    x, y = y, x
             _apply_rect[(len(chunks),)](
                 self.weight,
                 x,

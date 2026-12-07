@@ -101,7 +101,8 @@ class FixedSlotGemm:
         if (
             a.dtype not in low_precision
             or b.dtype not in storage_types
-            or out.dtype not in (storage_types if round_output else (a.dtype,))
+            or out.dtype
+            not in (storage_types if round_output else (a.dtype, torch.float32))
             or any(t.device != self.descriptors.device for t in (a, b, out))
         ):
             raise ValueError('Expected CUDA GEMM buffers with FP16/BF16 compute')

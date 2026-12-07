@@ -66,6 +66,23 @@ Example:
   --out .cache/benchmarks/maps-active --dry-run
 ```
 
+## Rectangular optimizer experiments
+
+The grouped first layer defaults to standard Newton-Schulz with one K partition.
+Use `--newton-schulz-algorithm gram` for the Gram recurrence with the same Muon
+coefficients and BF16 rounding at GEMM boundaries. `--gram-split-k 2` or `4`
+partitions each Gram matrix build and adds an FP32 partial reduction. These
+options apply to the first-layer optimizer in `active_grouped_first`.
+
+For example, to try Gram without splitting using the 32x32 benchmark tiles:
+
+```bash
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m dev.pepilica.scripts.active_variants \
+  common/configs/california.json --variant active_grouped_first \
+  --newton-schulz-algorithm gram --first-optimizer-tile 32 \
+  --profile none --out .cache/runs/california-gram
+```
+
 The reports in `docs/` describe historical benchmarks. Use the commands above
 for the current implementation.
 
@@ -73,7 +90,9 @@ for the current implementation.
 
 The [correctness suite](tests/test_active_pr.py) covers square and rectangular
 forward and backward, seeded dropout, activation repacking, grouped optimizer
-updates, and candidate removal in both TabPack variants.
+updates, and candidate removal in both TabPack variants. Optimizer checks compare
+standard and Gram updates with dense PyTorch references, cover split factors 1, 2,
+and 4, and verify that inactive slots are preserved.
 
 Run it from the repository root with the CUDA environment and `PYTHONPATH`
 shown above:

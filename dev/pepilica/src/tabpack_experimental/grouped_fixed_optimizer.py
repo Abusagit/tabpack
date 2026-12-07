@@ -148,6 +148,8 @@ class GroupedFixedMuonAdamW:
 
     Square packs retain their tuned backend. Rectangular packs share the generic
     ragged GEMM backend and reserve independently sized Gram workspaces.
+    Set ``gram_split_k`` to 2 or 4 to partition the rectangular Gram products.
+    ``newton_schulz_algorithm="gram"`` enables the rectangular Gram recurrence.
     """
 
     def __getattr__(self, name):
@@ -172,6 +174,8 @@ class GroupedFixedMuonAdamW:
         muon_newton_schulz_steps=5,
         muon_nesterov=True,
         tile=64,
+        gram_split_k=1,
+        newton_schulz_algorithm='standard',
     ):
         from tabpack_experimental.fixed_slot_matrix import matrix_shapes
 
@@ -195,8 +199,12 @@ class GroupedFixedMuonAdamW:
                 muon_newton_schulz_steps=muon_newton_schulz_steps,
                 muon_nesterov=muon_nesterov,
                 tile=tile,
+                gram_split_k=gram_split_k,
+                newton_schulz_algorithm=newton_schulz_algorithm,
             )
             return
+        if gram_split_k != 1 or newton_schulz_algorithm != 'standard':
+            raise ValueError('Split-K and Gram iteration require rectangular Muon')
         if tile not in (32, 64):
             raise ValueError('Expected tile 32 or 64')
         self.tile = tile

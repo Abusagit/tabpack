@@ -27,8 +27,26 @@ def main(argv=None):
     custom = argparse.ArgumentParser(add_help=False)
     custom.add_argument('--measure-epochs', type=int, nargs='+')
     custom.add_argument('--variant', default=DEFAULT_VARIANT)
+    custom.add_argument(
+        '--newton-schulz-algorithm', choices=('standard', 'gram'), default='standard'
+    )
+    custom.add_argument('--gram-split-k', type=int, choices=(1, 2, 4), default=1)
+    custom.add_argument(
+        '--first-optimizer-tile', type=int, choices=(32, 64), default=64
+    )
     selected, common_argv = custom.parse_known_args(argv)
     common_argv.extend(['--variant', selected.variant])
+    optimizer_options = {
+        'first_optimizer_tile': selected.first_optimizer_tile,
+        'newton_schulz_algorithm': selected.newton_schulz_algorithm,
+        'gram_split_k': selected.gram_split_k,
+    }
+    if selected.variant != 'active_grouped_first' and (
+        selected.first_optimizer_tile,
+        selected.newton_schulz_algorithm,
+        selected.gram_split_k,
+    ) != (64, 'standard', 1):
+        parser.error('First optimizer options require --variant active_grouped_first')
     if args.mode == 'infer' and (selected.variant != 'native' or args.measure_epochs):
         parser.error('Inference requires --variant native and no --measure-epochs')
     if args.layer_timings and (selected.variant != 'native' or args.measure_epochs):
@@ -124,6 +142,7 @@ def main(argv=None):
                         ids,
                         hyperparameters,
                         grouped_first=grouped_first,
+                        **optimizer_options,
                     )
                 )
                 return optimizer
@@ -150,6 +169,9 @@ def main(argv=None):
                     else 'native padded TabPack',
                     'grouped_first': selected.variant == 'active_grouped_first',
                     'grouped_output_head': False,
+                    'first_layer_optimizer': optimizer_options
+                    if selected.variant == 'active_grouped_first'
+                    else None,
                     'hidden_tiles': [64, 64] if backends else None,
                     'torch_compile': False,
                     'cuda_graph_replay': False,

@@ -18,7 +18,29 @@ class ActiveTabPackBackend:
     Padded native weights remain as evaluation/checkpoint compatibility copies.
     """
 
-    def __init__(self, model, optimizer, ids, hyperparameters, *, grouped_first=True):
+    def __init__(
+        self,
+        model,
+        optimizer,
+        ids,
+        hyperparameters,
+        *,
+        grouped_first=True,
+        first_optimizer_tile=64,
+        newton_schulz_algorithm='standard',
+        gram_split_k=1,
+    ):
+        if not grouped_first and (
+            first_optimizer_tile,
+            newton_schulz_algorithm,
+            gram_split_k,
+        ) != (64, 'standard', 1):
+            raise ValueError('First optimizer options require the grouped first block')
+        first_optimizer = {
+            'tile': first_optimizer_tile,
+            'newton_schulz_algorithm': newton_schulz_algorithm,
+            'gram_split_k': gram_split_k,
+        }
         self.model, self.optimizer, self.ids = model, optimizer, ids
         self.grouped_first = bool(grouped_first)
         backbone = model.backbone
@@ -88,7 +110,7 @@ class ActiveTabPackBackend:
                         block.weight,
                         block.bias,
                         block.shapes,
-                        tile=64,
+                        **(first_optimizer if layer is None else {'tile': 64}),
                         **{
                             k: [h['optimizer'][k] for h in hyperparameters]
                             for k in ('muon_lr', 'adamw_lr', 'weight_decay')

@@ -2,17 +2,17 @@ import copy
 
 import pytest
 import torch
+from tabpack_experimental.active_fixed_slot import ActiveFixedSlotMLP
 from tabpack_experimental.grouped_fixed_optimizer import GroupedFixedMuonAdamW
+from tabpack_experimental.grouped_mlp_block import GroupedMLPBlock
 from tabpack_experimental.tabpack_adapter import ActiveTabPackBackend
+from torch import nn
+from torch.nn import functional as F
+
 from tabpackage import nn as pack_nn
 from tabpackage import optim
 from tabpackage._training import make_optimizer_pack
 from tabpackage.optim import _zeropower_via_newtonschulz5
-from torch import nn
-from torch.nn import functional as F
-
-from tabpack_experimental.active_fixed_slot import ActiveFixedSlotMLP
-from tabpack_experimental.grouped_mlp_block import GroupedMLPBlock
 
 
 @pytest.fixture(autouse=True)
@@ -154,11 +154,19 @@ def test_mlp_reference_and_repack(first):
 
 
 @cuda
-@pytest.mark.parametrize('rectangular', [False, True])
+@pytest.mark.parametrize(
+    ('rectangular', 'gram_split_k'),
+    [
+        pytest.param(False, 1, id='square-unsplit'),
+        pytest.param(True, 1, id='rectangular-unsplit'),
+        pytest.param(True, 2, id='rectangular-split-2'),
+        pytest.param(True, 4, id='rectangular-split-4'),
+    ],
+)
 @pytest.mark.parametrize('tile', [32, 64])
-def test_optimizer(rectangular, tile):
+def test_standard_muon_matches_pytorch(rectangular, tile, gram_split_k):
     shapes = (
-        ((32, 11), (64, 96), (16, 32))
+        ((32, 113), (64, 96), (129, 17))
         if rectangular
         else ((32, 32), (64, 64), (16, 16))
     )
@@ -167,7 +175,14 @@ def test_optimizer(rectangular, tile):
     )
     bias = nn.Parameter(torch.randn(sum(h for h, d in shapes), device='cuda') * 0.01)
     opt = GroupedFixedMuonAdamW(
-        weight, bias, shapes, muon_lr=0.01, adamw_lr=0.001, weight_decay=0.02, tile=tile
+        weight,
+        bias,
+        shapes,
+        muon_lr=0.01,
+        adamw_lr=0.001,
+        weight_decay=0.02,
+        tile=tile,
+        gram_split_k=gram_split_k,
     )
     rw = weight.detach().clone()
     rb = bias.detach().clone()
@@ -377,3 +392,135 @@ def test_retained_slot_reactivation(rectangular):
             torch.testing.assert_close(actual, wanted)
         before_pause = snapshot()
     assert opt.bias_steps.tolist() == [4, 0, 2]
+
+
+@cuda
+@pytest.mark.parametrize('split_k', [2, 4])
+def test_split_k_gram_products_preserve_inactive_slots(split_k):
+    # Odd K tails, a matrix shorter than one K tile, and a tall matrix.
+    shapes = ((37, 501), (43, 512), (9, 11), (271, 19))
+    weight = nn.Parameter(torch.zeros(sum(h * d for h, d in shapes), device='cuda'))
+    bias = nn.Parameter(torch.zeros(sum(h for h, _ in shapes), device='cuda'))
+    opt = GroupedFixedMuonAdamW(
+        weight,
+        bias,
+        shapes,
+        muon_lr=0.01,
+        adamw_lr=0.001,
+        weight_decay=0.02,
+        tile=32,
+        gram_split_k=split_k,
+    )
+    x = torch.randn_like(opt.x)
+    active = (3, 0, 2)
+    gram = opt._plans(active)[2][0]
+    workspace = gram.empty_workspace()
+    workspace.fill_(float('nan'))
+    out = torch.full_like(opt.a, float('nan'))
+    gram.run(x, x, out, workspace=workspace)
+    input_offset = gram_offset = 0
+    for model, (h, d) in enumerate(shapes):
+        rows, cols = sorted((h, d))
+        actual = out[gram_offset : gram_offset + rows * rows].view(rows, rows)
+        if model in active:
+            source = x[input_offset : input_offset + h * d].view(rows, cols).float()
+            torch.testing.assert_close(
+                actual, (source @ source.T).to(x.dtype), rtol=0.01, atol=0.02
+            )
+        else:
+            assert torch.isnan(actual).all().item()
+        input_offset += h * d
+        gram_offset += rows * rows
+
+
+def _gram_ns_reference(update, steps):
+    """Dense reference with FP32 products rounded to BF16 at each store."""
+    transposed = update.shape[0] > update.shape[1]
+    x = update.bfloat16()
+    if transposed:
+        x = x.T
+    denom = (x.float().norm().bfloat16().float() + 1e-7).bfloat16().float()
+    x = (x.float() / denom).bfloat16()
+    eye = torch.eye(x.shape[0], device=x.device)
+    a, b, c = 3.4445, -4.775, 2.0315
+    for start, stop in ((0, min(steps, 2)), (2, steps)):
+        if start >= stop:
+            continue
+        r = (x.float() @ x.float().T).bfloat16()
+        q = None
+        for step in range(start, stop):
+            rf = r.float()
+            z = (b * rf + c * (rf @ rf)).bfloat16().float()
+            if q is None:
+                q = (z + a * eye).bfloat16()
+            else:
+                q = (q.float() @ z + a * q.float()).bfloat16()
+            if step + 1 < stop:
+                rz = (rf @ z + a * rf).bfloat16().float()
+                r = (rz @ z + a * rz).bfloat16()
+        x = (q.float() @ x.float()).bfloat16()
+    return x.T if transposed else x
+
+
+@cuda
+@pytest.mark.parametrize(
+    ('steps', 'split_k'),
+    [
+        pytest.param(0, 1, id='normalize-only'),
+        pytest.param(1, 1, id='one-iteration'),
+        pytest.param(2, 1, id='before-restart'),
+        pytest.param(5, 1, id='restart-unsplit'),
+        pytest.param(5, 2, id='restart-split-2'),
+        pytest.param(5, 4, id='restart-split-4'),
+    ],
+)
+def test_gram_muon_matches_pytorch(steps, split_k):
+    shapes = ((17, 113), (35, 503), (130, 29), (13, 67))
+    active = (2, 0, 3)
+    weight = nn.Parameter(
+        torch.randn(sum(h * d for h, d in shapes), device='cuda') * 0.05
+    )
+    bias = nn.Parameter(torch.randn(sum(h for h, _ in shapes), device='cuda') * 0.01)
+    muon_lr, adamw_lr, decay = 0.01, 0.001, 0.02
+    opt = GroupedFixedMuonAdamW(
+        weight,
+        bias,
+        shapes,
+        muon_lr=muon_lr,
+        adamw_lr=adamw_lr,
+        weight_decay=decay,
+        tile=32,
+        muon_newton_schulz_steps=steps,
+        newton_schulz_algorithm='gram',
+        gram_split_k=split_k,
+    )
+    initial_w, initial_b = weight.detach().clone(), bias.detach().clone()
+    expected_w, expected_b = initial_w.clone(), initial_b.clone()
+    expected_momentum = torch.zeros_like(weight)
+    w_grad, b_grad = torch.randn_like(weight), torch.randn_like(bias)
+    wo = bo = 0
+    for i, (h, d) in enumerate(shapes):
+        ws, bs = slice(wo, wo + h * d), slice(bo, bo + h)
+        if i == 3:
+            w_grad[ws] = 0
+        if i in active:
+            momentum = w_grad[ws] * 0.05
+            expected_momentum[ws] = momentum
+            update = w_grad[ws].lerp(momentum, 0.95).view(h, d)
+            ortho = _gram_ns_reference(update, steps).float().reshape(-1)
+            expected_w[ws].mul_(1 - muon_lr * decay).add_(
+                ortho, alpha=-muon_lr * max(1, h / d) ** 0.5
+            )
+            expected_b[bs].addcdiv_(
+                b_grad[bs], b_grad[bs].abs() + 1e-8, value=-adamw_lr
+            )
+        wo += h * d
+        bo += h
+    weight.grad, bias.grad = w_grad, b_grad
+    opt.step(active)
+    torch.testing.assert_close(
+        weight - initial_w, expected_w - initial_w, atol=3e-5, rtol=0.01
+    )
+    torch.testing.assert_close(bias, expected_b, atol=1e-6, rtol=1e-5)
+    torch.testing.assert_close(opt.momentum, expected_momentum)
+    assert opt.bias_steps.tolist() == [1, 0, 1, 1]

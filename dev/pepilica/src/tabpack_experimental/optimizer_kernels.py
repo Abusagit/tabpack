@@ -3,6 +3,8 @@
 import triton
 import triton.language as tl
 
+MUON_NS_COEFFICIENTS = (3.4445, -4.775, 2.0315)
+
 
 @triton.jit
 def _norm_partials(X, P, D, Tasks, BLOCK: tl.constexpr):

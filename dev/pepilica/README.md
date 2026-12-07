@@ -49,11 +49,15 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m dev.pepilica.scripts.active_variants 
 Use `active_square_matrices_only` for the native first block. A `native` control
 is also available. Training, data loading and profiling use `common.run` and
 `common.profiling`; this package does not implement another training loop.
+The active variants benchmark training. Use `common.run` for native inference
+and native per-layer timings.
 
 `scripts/benchmark_active_comparison.py` runs sequential native/active comparisons
 on one GPU, with warmups, timing, memory and trace runs. Use `--help` or
 `--dry-run`; the default measurement epochs are 3 and 21, configurable with
-`--epochs`. Example:
+`--epochs`. Multi-epoch windows require training to proceed through the selected
+epochs, so do not combine them with `--stop-after-profile` or a step budget.
+Example:
 
 ```bash
 .venv/bin/python -m dev.pepilica.scripts.benchmark_active_comparison \
@@ -62,7 +66,18 @@ on one GPU, with warmups, timing, memory and trace runs. Use `--help` or
   --out .cache/benchmarks/maps-active --dry-run
 ```
 
-Local tests remain ignored in `tests/`; run them with
-`python -m pytest -c dev/pepilica/pytest.ini dev/pepilica/tests` in that environment.
-The reports in `docs/` are historical evidence; their old commands and removed
-implementation names are not current entry points.
+The reports in `docs/` describe historical benchmarks. Use the commands above
+for the current implementation.
+
+## Tests
+
+The [correctness suite](tests/test_active_pr.py) covers square and rectangular
+forward and backward, seeded dropout, activation repacking, grouped optimizer
+updates, and candidate removal in both TabPack variants.
+
+Run it from the repository root with the CUDA environment and `PYTHONPATH`
+shown above:
+
+```bash
+.venv/bin/python -m pytest -c dev/pepilica/pytest.ini dev/pepilica/tests
+```

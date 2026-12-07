@@ -1,11 +1,9 @@
 {
   "name": "homecredit",
   "seed": 0,
-  "n_models": 64,
+  "n_models": 16,
   "max_ensemble_size": 32,
   "widths": [
-    64,
-    128,
     256,
     384,
     512
@@ -25,11 +23,25 @@
     0.001,
     1.0
   ],
-  "batch_size": 1024,
+  "batch_size": 256,
   "max_epochs": null,
-  "inference_batch_size": 1024,
+  "inference_batch_size": 256,
   "model_patience": 16,
   "ensemble_patience": 32,
   "profile_epoch": 3,
-  "dataset": "homecredit-default"
+  "dataset": "homecredit-default",
+  "embedding_dims": [
+    4,
+    8,
+    16,
+    32
+  ],
+  "init_scale": [
+    0.001,
+    20.0
+  ],
+  "autocast": "bfloat16",
+  "use_cublas_muon": false,
+  "muon_skip_zero_updates": false,
+  "width_seed": 0
 }

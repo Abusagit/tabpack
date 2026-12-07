@@ -4,9 +4,6 @@
   "n_models": 64,
   "max_ensemble_size": 64,
   "widths": [
-    32,
-    64,
-    128,
     256,
     384,
     512
@@ -44,5 +41,6 @@
   "model_patience": 16,
   "ensemble_patience": 32,
   "profile_epoch": 3,
-  "dataset": "california-sklearn"
+  "dataset": "california-sklearn",
+  "width_seed": 42
 }

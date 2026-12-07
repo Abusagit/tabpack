@@ -19,7 +19,7 @@ common/README.md, "Data"):
   ``cooking-time``, ``delivery-eta``, ``homesite-insurance``, ``sberbank-housing``,
   ``weather``. Looked up, in order, as
   1. a ready cache ``.cache/<name>-paper/{metadata.json,<split>_{x_num,x_cat,y}.npy}``
-     (the format produced by dev/pepilica/scripts/preprocess_maps_paper.py), then
+     with matching data settings and complete splits, then
   2. a raw directory ``<data_root>/tabred/<name>`` (where ``tabred download`` puts it)
      or ``<data_root>/<name>`` with ``{x_num,x_bin,x_cat,y}.npy``, ``info.json`` and
      ``splits/default/*.npy``.
@@ -87,8 +87,11 @@ def load(cfg: dict) -> tuple[dict, dict]:
     roots = [Path(cfg['data_root'])] if cfg.get('data_root') else DEFAULT_DATA_ROOTS
     data_root = roots[0]
     paper = Path('.cache') / f'{PAPER_CACHE_ALIASES.get(name, name)}-paper'
-    if (paper / 'metadata.json').is_file():
-        return _paper_cache(paper)
+    use_paper_cache = cfg.get('use_paper_cache', True)
+    if use_paper_cache:
+        cached = _matching_paper_cache(paper, cfg, roots)
+        if cached is not None:
+            return cached
 
     dirs = [d for r in roots for d in (r / 'tabred' / name, r / name)]
     for d in dirs:
@@ -108,7 +111,7 @@ def load(cfg: dict) -> tuple[dict, dict]:
 
     checked = [
         *([cfg['data']] if cfg.get('data') else []),
-        f'{paper}/metadata.json',
+        *([f'{paper}/metadata.json'] if use_paper_cache else []),
         *(f'{d}/y.npy' for d in dirs),
     ]
     hint = (
@@ -230,24 +233,47 @@ def _synthetic(s: dict, seed: int):
     return arrays, meta
 
 
-def _paper_cache(d: Path):
-    meta = json.loads((d / 'metadata.json').read_text())
-    arrays = {
-        split: {
-            k: np.load(d / f'{split}_{k}.npy', allow_pickle=False)
-            for k in ('x_num', 'x_cat', 'y')
-            if (d / f'{split}_{k}.npy').is_file()
+def _matching_paper_cache(d: Path, cfg: dict, roots: list[Path]):
+    """Return a complete paper cache only when its input settings match this run."""
+    manifest = d / 'metadata.json'
+    if not manifest.is_file():
+        return None
+    try:
+        meta = json.loads(manifest.read_text())
+        if meta['dataset'] != cfg['dataset'] or meta['seed'] != cfg.get('seed', 0):
+            return None
+        if Path(meta['data_root']).resolve() not in {root.resolve() for root in roots}:
+            return None
+        n_num, cards = meta['n_num'], meta['cat_cardinalities']
+        if not isinstance(n_num, int) or n_num < 0 or not isinstance(cards, list):
+            return None
+        features = {'x_num': n_num, 'x_cat': len(cards)}
+        arrays = {}
+        for split in SPLITS:
+            y = np.load(d / f'{split}_y.npy', allow_pickle=False)
+            part = {'y': y}
+            for key, width in features.items():
+                path = d / f'{split}_{key}.npy'
+                if width or path.is_file():
+                    x = np.load(path, allow_pickle=False)
+                    if x.shape != (len(y), width):
+                        return None
+                    part[key] = x
+            arrays[split] = part
+        labels = arrays['train']['y']
+        task = meta.get('task') or (
+            'binclass' if np.isin(np.unique(labels), [0, 1]).all() else 'regression'
+        )
+        if cfg.get('task_type') and cfg['task_type'] != task:
+            return None
+        return arrays, {
+            'n_num': n_num,
+            'cat_cardinalities': cards,
+            'task': task,
+            'target_std': float(meta.get('target_std') or 1.0),
         }
-        for split in SPLITS
-    }
-    y = arrays['train']['y']
-    task = 'binclass' if np.isin(np.unique(y), [0, 1]).all() else 'regression'
-    return arrays, {
-        'n_num': meta['n_num'],
-        'cat_cardinalities': meta['cat_cardinalities'],
-        'task': task,
-        'target_std': float(meta.get('target_std') or 1.0),
-    }
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _raw_dir(d: Path, seed: int):

@@ -401,6 +401,9 @@ def test_paper_cache_layout(tmp_path, monkeypatch):
     (d / 'metadata.json').write_text(
         json.dumps(
             {
+                'dataset': 'maps-routing',
+                'seed': CFG['seed'],
+                'data_root': 'data',
                 'n_num': 6,
                 'cat_cardinalities': [5, 5],
                 'target_mean': 0.0,
@@ -408,6 +411,8 @@ def test_paper_cache_layout(tmp_path, monkeypatch):
             }
         )
     )
+    with pytest.raises(FileNotFoundError, match='maps-routing'):
+        data.load({**json.loads(cfg_text), 'use_paper_cache': False, 'data_root': tmp_path})
     _, meta = data.load(json.loads(cfg_text))
     assert meta == {
         'n_num': 6,
@@ -463,6 +468,24 @@ def test_every_config_builds(path):
     assert kwargs['autocast_dtype'] == torch.bfloat16
     if cfg.get('embedding_dims'):
         assert all('numerical_embeddings' in h['model'] for h in hparams)
+
+
+@pytest.mark.parametrize('dataset', ['california', 'maps_routing', 'homecredit'])
+def test_width_pair(dataset):
+    root = Path('common/configs')
+    default, diverse = [
+        json.loads((root / f'{dataset}{suffix}.json').read_text())
+        for suffix in ('', '_1024')
+    ]
+    assert default['widths'] == [256, 384, 512]
+    assert diverse['widths'] == [64, 128, 256, 384, 512, 768, 1024]
+    assert {**default, 'widths': diverse['widths'], 'name': diverse['name']} == diverse
+    for a, b in zip(
+        run.sample_hyperparameters(default), run.sample_hyperparameters(diverse), strict=True
+    ):
+        assert a['model'].pop('d_block') in default['widths']
+        assert b['model'].pop('d_block') in diverse['widths']
+        assert a == b
 
 
 def test_npz_dataset(tmp_path):

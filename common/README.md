@@ -89,9 +89,18 @@ a different torch or CUDA build aren't directly comparable: say which one you us
 | any, with `"data": "path.npz"` | one `.npz` with `<split>.x_num`, `<split>.x_cat`, `<split>.y` arrays (e.g. written by `dev/nosorozhek/scripts/prepare_tabred.py`); preprocessed like raw TabReD |
 | `synthetic` | generated on the fly; size is set in the config's `synthetic` block |
 | `california-sklearn` | downloaded automatically by scikit-learn into `data/california-sklearn/` on first use |
-| TabReD: `maps-routing`, `homecredit-default`, `cooking-time`, `delivery-eta`, `ecom-offers`, `homesite-insurance`, `sberbank-housing`, `weather` | `data/tabred/<name>/` as downloaded below: `x_num.npy`, `x_bin.npy`, `x_cat.npy`, `y.npy`, `info.json`, `splits/default/{train,val,test}.npy`. For `maps-routing` and `homecredit-default`, a paper-recipe cache in `.cache/maps-routing-paper/` or `.cache/homecredit-paper/` (from `dev/pepilica/scripts/preprocess_maps_paper.py`) takes priority |
+| TabReD: `maps-routing`, `homecredit-default`, `cooking-time`, `delivery-eta`, `ecom-offers`, `homesite-insurance`, `sberbank-housing`, `weather` | `data/tabred/<name>/` as downloaded below: `x_num.npy`, `x_bin.npy`, `x_cat.npy`, `y.npy`, `info.json`, `splits/default/{train,val,test}.npy`. For `maps-routing` and `homecredit-default`, a paper-recipe cache in `.cache/maps-routing-paper/` or `.cache/homecredit-paper/` takes priority when compatible |
 
 Data is looked up in `data/` at the repo root (gitignored), then `.cache/data/`; a config can set `"data_root"` to use another directory.
+
+Paper-cache lookup is enabled by default. Its `metadata.json` must record the
+source `dataset`, preprocessing `seed` and `data_root` (the root containing
+`tabred/<dataset>` or `<dataset>`). These must match the run, including an explicit
+`task_type` when supplied. All three splits must have labels and the declared
+feature shapes. Legacy caches without source metadata and incomplete or
+incompatible caches fall back to standard TabReD loading. Model widths, batch
+size and optimizer settings do not affect eligibility. Set `use_paper_cache`
+to `false` to skip this lookup.
 
 **Preprocessed cache.** Preprocessing a TabReD dataset takes up to ~80 s (Maps Routing).
 The first run caches the result in `data/preprocessed/<name>-seed<seed>.npz` (plus a
@@ -189,7 +198,7 @@ optimizer steps. The first two steps are the wait period, the next three warm up
 the profiler, and the last ten contribute to the phase timings.
 
 ```bash
-bash docker/run.sh python -m common.run common/configs/california_diverse_768.json \
+bash docker/run.sh python -m common.run common/configs/california_1024.json \
     --mode train --profile timing --num-steps 15 --wait 2 --warmup 3 --steps 10 \
     --out .cache/california-phase
 ```
@@ -206,7 +215,7 @@ Keep the phase run separate because layer hooks add overhead, especially with
 compilation.
 
 ```bash
-bash docker/run.sh python -m common.run common/configs/california_diverse_768.json \
+bash docker/run.sh python -m common.run common/configs/california_1024.json \
     --mode train --profile timing --num-steps 15 --wait 2 --warmup 3 --steps 10 \
     --layer-timings --out .cache/california-layers
 ```
@@ -365,18 +374,30 @@ A config is a JSON file with these fields:
 
 Copy an existing config and change it; don't add command-line flags.
 
-| config | dataset | what | from |
-|---|---|---|---|
-| `synthetic_small` | synthetic | tiny, about 10 s | common |
-| `synthetic_hetero_1024` | synthetic | 64 members, widths 64–1024 | common |
-| `california` | `california-sklearn` | 64 members, widths 32–512, embeddings | `dev/pepilica` (same hyperparameters as PR #2's `diverse_california`) |
-| `california_diverse_768` | `california-sklearn` | 64 members, widths 32–768, embeddings | PR #1 |
-| `california_diverse_compile` | `california-sklearn` | `california` hyperparameters, `compile_model: true` | PR #2 |
-| `california_paper_uniform384` | `california-sklearn` | paper setup: uniform width 384, depth 1–3 | PR #2 |
-| `california_paper_uniform384_compile` | `california-sklearn` | the same, `compile_model: true` | PR #2 |
-| `maps_routing`, `maps_routing_1024` | `maps-routing` | 64 members, widths 64–512 / 64–1024 | `dev/pepilica` |
-| `maps_routing_small` | `maps-routing` | quick: 8 members, widths 32–128, 3 epochs | PR #1 |
-| `homecredit` | `homecredit-default` | `maps_routing` setup on Homecredit | `dev/pepilica` |
+The shared benchmark suite has two configs per real dataset. Pass either JSON file
+from `common/configs/` to `python -m common.run`.
+
+| Dataset | Default hidden widths | Heterogeneous hidden widths |
+|---|---|---|
+| California Housing | `california.json` | `california_1024.json` |
+| TabReD Maps-Routing | `maps_routing.json` | `maps_routing_1024.json` |
+| TabReD HomeCredit | `homecredit.json` | `homecredit_1024.json` |
+
+The default profile samples from 256, 384 and 512 (2× widest to narrowest).
+The diverse profile samples from 64, 128, 256, 384, 512, 768 and 1024 (16×).
+In both profiles each member independently draws one width uniformly with
+replacement and uses it for all its hidden blocks. The paired configs use a separate
+`width_seed` so depth, dropout, embeddings and optimizer hyperparameters match
+member by member. These other settings can still vary between members.
+
+California and Maps-Routing use 64 candidates. Both HomeCredit configs use the
+16-candidate, batch-256 numerical embedding setup from the [first-layer Muon
+benchmark](../dev/veleboks/results/muon-first-linear/current-speedups.json).
+
+The two synthetic fixtures are `synthetic_small.json` for smoke tests and
+`synthetic_hetero_1024.json` for a 64-member workload with widths 64–1024.
+The older California compile and uniform-width recipes and the three-epoch
+Maps-Routing smoke recipe are available in [the archive](configs/archive/).
 
 All California configs use `california-sklearn`: California Housing (20640 rows, 8
 features) from scikit-learn, downloaded automatically, with PR #2's seeded random

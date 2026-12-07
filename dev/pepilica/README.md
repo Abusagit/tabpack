@@ -86,6 +86,17 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m dev.pepilica.scripts.active_variants 
 The reports in `docs/` describe historical benchmarks. Use the commands above
 for the current implementation.
 
+To benchmark a fused rectangular first layer, pass
+`--rectangular-epilogue relu` or `--rectangular-epilogue relu_dropout` with
+`active_grouped_first`. The default `separate` uses the existing pointwise
+kernel. Use `--square-epilogue relu` or `--square-epilogue relu_dropout` to
+set fusion for square hidden layers independently in either active variant.
+Models that skip a hidden layer retain their input. Backward replays the same
+dropout mask in all three modes.
+
+Use `--fully-fused` with `active_grouped_first` to enable `relu_dropout`
+for both the rectangular first layer and the square hidden layers.
+
 ## Tests
 
 The [correctness suite](tests/test_active_pr.py) covers square and rectangular

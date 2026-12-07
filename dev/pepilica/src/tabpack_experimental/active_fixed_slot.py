@@ -7,6 +7,7 @@ import triton
 import triton.language as tl
 from torch import nn
 
+from tabpack_experimental.grouped_gemm import store_mlp_output
 from tabpack_experimental.grouped_mlp_block import GroupedMLPBlock
 
 
@@ -23,6 +24,9 @@ def active_slot_mm(
     BM: tl.constexpr,
     BN: tl.constexpr,
     BK: tl.constexpr,
+    ReluMask,
+    Keep,
+    Seed,
 ):
     task = tl.program_id(0)
     member = tl.load(T + task * 3)
@@ -51,11 +55,9 @@ def active_slot_mm(
         )
         acc += tl.dot(x, w.to(x.dtype))
     bias = tl.load(B + bias_col + cols, cols < width, 0).to(X.dtype.element_ty)
-    tl.store(
-        Y + rows[:, None] * STRIDE + col + cols[None, :],
-        acc + bias[None, :],
-        (rows[:, None] < BATCH) & (cols[None, :] < width),
-    )
+    offsets = rows[:, None] * STRIDE + col + cols[None, :]
+    valid = (rows[:, None] < BATCH) & (cols[None, :] < width)
+    store_mlp_output(Y, ReluMask, Keep, Seed, acc + bias[None, :], offsets, valid, col)
 
 
 @triton.jit
@@ -249,6 +251,8 @@ class ActiveFixedSlotMLP(nn.Module):
         tile=64,
         cache_size=32,
         input_widths=None,
+        rectangular_epilogue='separate',
+        square_epilogue='separate',
     ):
         super().__init__()
         self.widths, self.batch = tuple(map(int, widths)), int(batch)
@@ -280,6 +284,11 @@ class ActiveFixedSlotMLP(nn.Module):
             len(self.input_widths) != n or min(self.input_widths) < 1
         ):
             raise ValueError('Expected one positive input width per candidate')
+        if (
+            self.input_widths in (None, self.widths)
+            and rectangular_epilogue != 'separate'
+        ):
+            raise ValueError('Fused epilogues require a rectangular input layer')
         if tile not in (32, 64) or cache_size < 1:
             raise ValueError('Expected tile 32/64 and positive cache size')
         self.tile, self.cache_size = tile, cache_size
@@ -293,7 +302,12 @@ class ActiveFixedSlotMLP(nn.Module):
         self.input_layer = (
             None
             if self.input_widths is None
-            else GroupedMLPBlock(self.input_widths, self.widths, **options)
+            else GroupedMLPBlock(
+                self.input_widths,
+                self.widths,
+                epilogue=rectangular_epilogue,
+                **options,
+            )
         )
         count = (
             max(self.depths)
@@ -301,7 +315,10 @@ class ActiveFixedSlotMLP(nn.Module):
             else max(1, max(self.depths))
         )
         self.blocks = nn.ModuleList(
-            GroupedMLPBlock(self.widths, self.widths, **options) for _ in range(count)
+            GroupedMLPBlock(
+                self.widths, self.widths, epilogue=square_epilogue, **options
+            )
+            for _ in range(count)
         )
         self._repack_indices = OrderedDict()
 

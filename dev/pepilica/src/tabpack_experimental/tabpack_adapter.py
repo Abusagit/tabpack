@@ -26,6 +26,8 @@ class ActiveTabPackBackend:
         hyperparameters,
         *,
         grouped_first=True,
+        rectangular_epilogue='separate',
+        square_epilogue='separate',
         first_optimizer_tile=64,
         newton_schulz_algorithm='standard',
         gram_split_k=1,
@@ -36,6 +38,8 @@ class ActiveTabPackBackend:
             gram_split_k,
         ) != (64, 'standard', 1):
             raise ValueError('First optimizer options require the grouped first block')
+        if not grouped_first and rectangular_epilogue != 'separate':
+            raise ValueError('Fused epilogues require the grouped first block')
         first_optimizer = {
             'tile': first_optimizer_tile,
             'newton_schulz_algorithm': newton_schulz_algorithm,
@@ -43,6 +47,7 @@ class ActiveTabPackBackend:
         }
         self.model, self.optimizer, self.ids = model, optimizer, ids
         self.grouped_first = bool(grouped_first)
+        self.square_epilogue = square_epilogue
         backbone = model.backbone
         if any(not isinstance(b.activation, nn.ReLU) for b in backbone.blocks):
             raise ValueError('The active TabPack adapter requires ReLU blocks')
@@ -73,6 +78,8 @@ class ActiveTabPackBackend:
             1,
             self.depths,
             input_widths=self.input_widths,
+            rectangular_epilogue=rectangular_epilogue,
+            square_epilogue=square_epilogue,
             device='meta',
             dtype=torch.float32,
             dropout=self.dropout,
@@ -156,6 +163,7 @@ class ActiveTabPackBackend:
                     batch,
                     self.depths,
                     input_widths=self.input_widths,
+                    square_epilogue=self.square_epilogue,
                     device='meta',
                     dtype=torch.float32,
                     dropout=self.dropout,

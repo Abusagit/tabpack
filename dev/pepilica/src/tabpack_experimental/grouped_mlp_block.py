@@ -15,6 +15,9 @@ from tabpack_experimental.fixed_slot_matrix import (
     _bias_gradient,
     active_members,
 )
+from tabpack_experimental.grouped_gemm import dropout_scale
+
+EPILOGUES = ('separate', 'relu', 'relu_dropout')
 
 
 @triton.jit(
@@ -51,11 +54,7 @@ def _block_pointwise(
     else:
         if DROPOUT:
             q = tl.load(Keep + j % COLS, valid & active, 1)
-            keep = q > 0
-            if RANDOM:
-                seed = tl.load(Seed).to(tl.uint64)
-                keep = keep & (tl.rand(seed, j) < q)
-            scale = tl.where(keep, 1.0 / tl.where(q > 0, q, 1), 0)
+            keep, scale = dropout_scale(q, j, Seed if RANDOM else None)
         if MODE == 'forward':
             v = tl.load(Z + j, valid & active, 0).to(tl.float32)
             if RELU:
@@ -123,7 +122,17 @@ class _SquareGemm:
         self.batch = batch
         self.participating = participating
 
-    def forward(self, x, weight, bias, out):
+    def forward(
+        self,
+        x,
+        weight,
+        bias,
+        out,
+        *,
+        relu_mask=None,
+        dropout_keep=None,
+        dropout_seed=None,
+    ):
         from tabpack_experimental.active_fixed_slot import active_slot_mm
 
         p = self.plan
@@ -140,6 +149,9 @@ class _SquareGemm:
                 p.tile,
                 p.tile,
                 32,
+                relu_mask,
+                dropout_keep,
+                dropout_seed,
                 num_warps=4,
             )
 
@@ -201,8 +213,8 @@ class _RectangularGemm:
         for name in ('inputs', 'outputs', 'weight_size', 'bias_size', 'batch'):
             setattr(self, name, getattr(self.plan, name))
 
-    def forward(self, x, weight, bias, out):
-        self.plan.forward.run(x, weight, out, bias=bias)
+    def forward(self, x, weight, bias, out, **epilogue):
+        self.plan.forward.run(x, weight, out, bias=bias, **epilogue)
 
     def backward(self, dz, x, weight, dx, dw, db):
         p = self.plan
@@ -226,6 +238,7 @@ class _BlockPlan:
     has_dropout: bool
     stochastic: bool
     gradient_zero_tasks: torch.Tensor | None
+    epilogue: str
 
     @property
     def inputs(self):
@@ -272,14 +285,30 @@ class _GroupedLayer(torch.autograd.Function):
     def forward(ctx, x, weight, bias, seed, plan, activation, dropout):
         g = plan.gemm
         out = x.new_empty((g.batch, g.outputs))
-        linear = torch.empty_like(out)
-        g.forward(x, weight, bias, linear)
         preactivation = (
             torch.empty_like(out, dtype=torch.bool) if activation == 'relu' else None
         )
-        plan.pointwise(
-            x, linear, out, 'forward', activation, dropout, seed, preactivation
-        )
+        if plan.epilogue == 'separate':
+            linear = torch.empty_like(out)
+            g.forward(x, weight, bias, linear)
+            plan.pointwise(
+                x, linear, out, 'forward', activation, dropout, seed, preactivation
+            )
+        else:
+            fused_dropout = dropout and plan.epilogue == 'relu_dropout'
+            g.forward(
+                x,
+                weight,
+                bias,
+                out,
+                relu_mask=preactivation,
+                dropout_keep=plan.keep if fused_dropout else None,
+                dropout_seed=seed if fused_dropout and plan.stochastic else None,
+            )
+            if dropout and not fused_dropout:
+                plan.pointwise(x, out, out, 'forward', 'identity', dropout, seed)
+            elif not plan.all_participating:
+                plan.pointwise(x, None, out, 'carry', 'identity')
         ctx.save_for_backward(x, weight, preactivation, seed, plan.keep)
         ctx.plan, ctx.activation, ctx.dropout = plan, activation, dropout
         ctx.bias_dtype = bias.dtype
@@ -333,6 +362,7 @@ class GroupedMLPBlock(nn.Module):
         dtype=torch.float32,
         tile=64,
         cache_size=32,
+        epilogue='separate',
     ):
         super().__init__()
         self.input_widths = tuple(map(int, input_widths))
@@ -347,7 +377,10 @@ class GroupedMLPBlock(nn.Module):
         self.shapes = tuple(zip(self.output_widths, self.input_widths))
         self.widths = self.output_widths
         self.square = self.input_widths == self.output_widths
+        if epilogue not in EPILOGUES:
+            raise ValueError('Expected a separate, relu or relu_dropout epilogue')
         self.activation = activation
+        self.epilogue = epilogue
         self.dropout = (
             (float(dropout),) * n
             if isinstance(dropout, (int, float))
@@ -441,6 +474,7 @@ class GroupedMLPBlock(nn.Module):
                     any(self.dropout[i] > 0 for i in selected),
                     any(0 < self.dropout[i] < 1 for i in selected),
                     _gradient_zero_tasks(self.shapes, selected, self.weight.device),
+                    self.epilogue,
                 )
             self._plans[key] = plan
             if len(self._plans) > self.cache_size:

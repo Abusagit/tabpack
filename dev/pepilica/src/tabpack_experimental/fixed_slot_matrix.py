@@ -95,6 +95,9 @@ class FixedSlotGemm:
         alpha=1.0,
         beta=0.0,
         round_output=False,
+        relu_mask=None,
+        dropout_keep=None,
+        dropout_seed=None,
     ):
         low_precision = (torch.float16, torch.bfloat16)
         storage_types = (*low_precision, torch.float32)
@@ -122,6 +125,9 @@ class FixedSlotGemm:
                 alpha,
                 beta,
                 round_output,
+                relu_mask,
+                dropout_keep,
+                dropout_seed,
                 num_warps=4,
             )
         return out

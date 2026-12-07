@@ -5,6 +5,30 @@ import triton.language as tl
 
 
 @triton.jit
+def dropout_scale(q, offsets, Seed):
+    keep = q > 0
+    if Seed is not None:
+        seed = tl.load(Seed).to(tl.uint64)
+        keep = keep & (tl.rand(seed, offsets.to(tl.uint32)) < q)
+    scale = tl.where(keep, 1.0 / tl.where(q > 0, q, 1), 0)
+    return keep, scale
+
+
+@triton.jit
+def store_mlp_output(Out, ReluMask, Keep, Seed, values, offsets, valid, column_start):
+    if ReluMask is not None or Keep is not None:
+        # Preserve the rounding of the separate linear output.
+        values = values.to(Out.dtype.element_ty).to(tl.float32)
+        if ReluMask is not None:
+            tl.store(ReluMask + offsets, values > 0, valid)
+            values = tl.maximum(values, 0)
+        if Keep is not None:
+            keep, scale = dropout_scale(tl.load(Keep + column_start), offsets, Seed)
+            values = tl.where(keep, values * scale, 0)
+    tl.store(Out + offsets, values, valid)
+
+
+@triton.jit
 def grouped_dot(
     A,
     B,
@@ -20,6 +44,9 @@ def grouped_dot(
     ALPHA: tl.constexpr,
     BETA: tl.constexpr,
     ROUND_OUTPUT: tl.constexpr,
+    ReluMask,
+    Keep,
+    Seed,
 ):
     task = tl.program_id(0)
     problem = tl.load(Tasks + task * 3)
@@ -66,4 +93,4 @@ def grouped_dot(
         accumulator += BETA * tl.load(Addend + offsets, valid, 0).to(tl.float32)
     if ROUND_OUTPUT:
         accumulator = accumulator.to(A.dtype.element_ty)
-    tl.store(C + offsets, accumulator, valid)
+    store_mlp_output(C, ReluMask, Keep, Seed, accumulator, offsets, valid, co)

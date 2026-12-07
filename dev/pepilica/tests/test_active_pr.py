@@ -112,6 +112,74 @@ def test_dropout_seed_and_backward():
 
 
 @cuda
+@pytest.mark.parametrize('epilogue', ['relu', 'relu_dropout'])
+@pytest.mark.parametrize('rectangular', [False, True], ids=['square', 'rectangular'])
+@pytest.mark.parametrize(
+    'dtype,tile,activation,dropout',
+    [
+        (torch.float16, 32, 'relu', (0.0, 1.0, 0.25, 0.0)),
+        (torch.bfloat16, 64, 'relu', (0.0, 1.0, 0.25, 0.0)),
+        (torch.bfloat16, 32, 'identity', (0.0, 1.0, 0.25, 0.0)),
+        (torch.bfloat16, 64, 'relu', (1.0, 0.0, 0.0, 0.0)),
+    ],
+    ids=['fp16-relu', 'bf16-relu', 'identity', 'deterministic-dropout'],
+)
+def test_grouped_epilogue_matches_separate(
+    epilogue, rectangular, dtype, tile, activation, dropout
+):
+    outputs = (32, 64, 17, 24)
+    inputs = (11, 47, 32, 19) if rectangular else outputs
+    options = {
+        'device': 'cuda',
+        'tile': tile,
+        'activation': activation,
+        'dropout': dropout,
+    }
+    separate = GroupedMLPBlock(inputs, outputs, **options)
+    fused = GroupedMLPBlock(inputs, outputs, epilogue=epilogue, **options)
+    with torch.no_grad():
+        separate.bias.normal_(std=0.03)
+        fused.load_state_dict(separate.state_dict())
+    seed = torch.tensor(19, device='cuda', dtype=torch.int64)
+    partial = (2, 0, 1)
+    restored = (3, 2, 1, 0)
+    routes = (
+        [(partial, partial), (restored, restored)]
+        if rectangular
+        else [(partial, (2, 1)), (partial, ()), (restored, restored)]
+    )
+    for active, selected in routes:
+        x = torch.randn(
+            17,
+            sum(inputs[i] for i in active),
+            device='cuda',
+            dtype=dtype,
+            requires_grad=True,
+        )
+        reference_x = x.detach().clone().requires_grad_()
+        actual = fused(x, active, seed, participating=selected)
+        expected = separate(reference_x, active, seed, participating=selected)
+        gradient = torch.randn_like(actual)
+        actual.backward(gradient)
+        expected.backward(gradient)
+        for result, wanted in (
+            (actual, expected),
+            (x.grad, reference_x.grad),
+            (fused.weight.grad, separate.weight.grad),
+            (fused.bias.grad, separate.bias.grad),
+        ):
+            torch.testing.assert_close(result, wanted, rtol=0, atol=0)
+        fused.zero_grad()
+        separate.zero_grad()
+    fused.eval()
+    separate.eval()
+    with torch.no_grad():
+        torch.testing.assert_close(
+            fused(x, active), separate(x, active), rtol=0, atol=0
+        )
+
+
+@cuda
 @pytest.mark.parametrize('first', [False, True])
 def test_mlp_reference_and_repack(first):
     widths = (32, 64, 16)

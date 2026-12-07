@@ -34,7 +34,25 @@ def main(argv=None):
     custom.add_argument(
         '--first-optimizer-tile', type=int, choices=(32, 64), default=64
     )
+    custom.add_argument(
+        '--rectangular-epilogue', choices=('separate', 'relu', 'relu_dropout')
+    )
+    custom.add_argument(
+        '--square-epilogue', choices=('separate', 'relu', 'relu_dropout')
+    )
+    custom.add_argument('--fully-fused', action='store_true')
     selected, common_argv = custom.parse_known_args(argv)
+    if selected.fully_fused:
+        if selected.variant != 'active_grouped_first':
+            parser.error('--fully-fused requires --variant active_grouped_first')
+        if any(
+            mode not in (None, 'relu_dropout')
+            for mode in (selected.rectangular_epilogue, selected.square_epilogue)
+        ):
+            parser.error('--fully-fused requires both epilogues to use relu_dropout')
+    default_epilogue = 'relu_dropout' if selected.fully_fused else 'separate'
+    selected.rectangular_epilogue = selected.rectangular_epilogue or default_epilogue
+    selected.square_epilogue = selected.square_epilogue or default_epilogue
     common_argv.extend(['--variant', selected.variant])
     optimizer_options = {
         'first_optimizer_tile': selected.first_optimizer_tile,
@@ -47,6 +65,12 @@ def main(argv=None):
         selected.gram_split_k,
     ) != (64, 'standard', 1):
         parser.error('First optimizer options require --variant active_grouped_first')
+    if selected.variant != 'active_grouped_first' and (
+        selected.rectangular_epilogue != 'separate'
+    ):
+        parser.error('--rectangular-epilogue requires --variant active_grouped_first')
+    if selected.variant == 'native' and selected.square_epilogue != 'separate':
+        parser.error('--square-epilogue requires an active variant')
     if args.mode == 'infer' and (selected.variant != 'native' or args.measure_epochs):
         parser.error('Inference requires --variant native and no --measure-epochs')
     if args.layer_timings and (selected.variant != 'native' or args.measure_epochs):
@@ -142,6 +166,8 @@ def main(argv=None):
                         ids,
                         hyperparameters,
                         grouped_first=grouped_first,
+                        rectangular_epilogue=selected.rectangular_epilogue,
+                        square_epilogue=selected.square_epilogue,
                         **optimizer_options,
                     )
                 )
@@ -169,6 +195,10 @@ def main(argv=None):
                     else 'native padded TabPack',
                     'grouped_first': selected.variant == 'active_grouped_first',
                     'grouped_output_head': False,
+                    'rectangular_epilogue': selected.rectangular_epilogue
+                    if selected.variant == 'active_grouped_first'
+                    else None,
+                    'square_epilogue': selected.square_epilogue if backends else None,
                     'first_layer_optimizer': optimizer_options
                     if selected.variant == 'active_grouped_first'
                     else None,

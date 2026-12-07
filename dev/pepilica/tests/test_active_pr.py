@@ -2,16 +2,17 @@ import copy
 
 import pytest
 import torch
+from tabpack_experimental.grouped_fixed_optimizer import GroupedFixedMuonAdamW
+from tabpack_experimental.tabpack_adapter import ActiveTabPackBackend
+from tabpackage import nn as pack_nn
+from tabpackage import optim
+from tabpackage._training import make_optimizer_pack
+from tabpackage.optim import _zeropower_via_newtonschulz5
 from torch import nn
 from torch.nn import functional as F
 
 from tabpack_experimental.active_fixed_slot import ActiveFixedSlotMLP
 from tabpack_experimental.grouped_mlp_block import GroupedMLPBlock
-from tabpack_experimental.grouped_fixed_optimizer import GroupedFixedMuonAdamW
-from tabpack_experimental.tabpack_adapter import ActiveTabPackBackend
-from tabpackage import nn as pack_nn, optim
-from tabpackage._training import make_optimizer_pack
-from tabpackage.optim import _zeropower_via_newtonschulz5
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +64,8 @@ def test_block_gradients(rectangular, dtype, tile):
     active = (2, 0)
     selected = active if rectangular else (0,)
     block = GroupedMLPBlock(ins, outs, device='cuda', tile=tile)
+    with torch.no_grad():
+        block.bias.normal_(std=0.03)
     x = torch.randn(
         17, sum(ins[i] for i in active), device='cuda', dtype=dtype, requires_grad=True
     )
@@ -211,22 +214,22 @@ def test_optimizer(rectangular, tile):
 def test_tabpack_integration(grouped_first, embeddings):
     widths = (32, 64, 16)
     depths = (3, 1, 2)
-    options = dict(
-        n_numerical_features=3,
-        categorical_cardinalities=[3],
-        d_out=1,
-        n_blocks=list(depths),
-        d_block=list(widths),
-        dropout=[0.0] * 3,
-        pack_size=3,
-    )
+    options = {
+        'n_numerical_features': 3,
+        'categorical_cardinalities': [3],
+        'd_out': 1,
+        'n_blocks': list(depths),
+        'd_block': list(widths),
+        'dropout': [0.0] * 3,
+        'pack_size': 3,
+    }
     if embeddings:
-        options['numerical_embeddings'] = dict(
-            type=pack_nn.CosineEmbeddingsPack,
-            d_embedding=[4, 8, 6],
-            max_d_embedding=8,
-            init_scale=[0.1] * 3,
-        )
+        options['numerical_embeddings'] = {
+            'type': pack_nn.CosineEmbeddingsPack,
+            'd_embedding': [4, 8, 6],
+            'max_d_embedding': 8,
+            'init_scale': [0.1] * 3,
+        }
     model = pack_nn.TabPack(**options).cuda()
     control = copy.deepcopy(model)
     opt = make_optimizer_pack(
@@ -295,3 +298,82 @@ def test_model_is_self_contained():
     assert model.input_layer.shapes == ((32, 11), (64, 47))
     assert len(model.blocks) == 2
     assert ActiveFixedSlotMLP.__bases__ == (nn.Module,)
+
+
+@cuda
+@pytest.mark.parametrize('rectangular', [False, True])
+def test_retained_slot_reactivation(rectangular):
+    widths = (32, 64, 16)
+    ins = (47, 11, 33) if rectangular else widths
+    member = 2
+    wo = sum(h * d for h, d in zip(widths[:member], ins[:member], strict=True))
+    bo = sum(widths[:member])
+    ws = slice(wo, wo + widths[member] * ins[member])
+    bs = slice(bo, bo + widths[member])
+    block = GroupedMLPBlock(ins, widths, device='cuda', activation='identity')
+    control = GroupedMLPBlock(
+        (ins[member],), (widths[member],), device='cuda', activation='identity'
+    )
+    with torch.no_grad():
+        block.bias.normal_(std=0.03)
+        control.weight.copy_(block.weight[ws])
+        control.bias.copy_(block.bias[bs])
+    kwargs = {'muon_lr': 0.01, 'adamw_lr': 0.001, 'weight_decay': 0.02}
+    opt = GroupedFixedMuonAdamW(block.weight, block.bias, block.shapes, **kwargs)
+    ref = GroupedFixedMuonAdamW(control.weight, control.bias, control.shapes, **kwargs)
+
+    def snapshot():
+        state = opt.state_dict()
+        return (
+            block.weight[ws].detach().clone(),
+            block.bias[bs].detach().clone(),
+            state['momentum'][ws],
+            state['exp_avg'][bs],
+            state['exp_avg_sq'][bs],
+            state['bias_steps'][member],
+        )
+
+    before_pause = None
+    for active in ((member, 0), (0,), (0,), (0, member)):
+        xs = [
+            torch.randn(17, ins[i], device='cuda', dtype=torch.bfloat16) for i in active
+        ]
+        grads = [
+            torch.randn(17, widths[i], device='cuda', dtype=torch.bfloat16)
+            for i in active
+        ]
+        opt.zero_grad()
+        y = block(torch.cat(xs, dim=1), active)
+        y.backward(torch.cat(grads, dim=1))
+        if member not in active:
+            assert torch.count_nonzero(block.weight.grad[ws]).item() == 0
+            assert torch.count_nonzero(block.bias.grad[bs]).item() == 0
+            opt.step(active)
+            for actual, previous in zip(snapshot(), before_pause, strict=True):
+                torch.testing.assert_close(actual, previous, atol=0, rtol=0)
+            continue
+
+        j = active.index(member)
+        ref.zero_grad()
+        expected = control(xs[j])
+        torch.testing.assert_close(
+            y.split(tuple(widths[i] for i in active), dim=1)[j], expected
+        )
+        expected.backward(grads[j])
+        torch.testing.assert_close(block.weight.grad[ws], control.weight.grad)
+        torch.testing.assert_close(block.bias.grad[bs], control.bias.grad)
+        opt.step(active)
+        ref.step((0,))
+        ref_state = ref.state_dict()
+        expected_state = (
+            control.weight,
+            control.bias,
+            ref_state['momentum'],
+            ref_state['exp_avg'],
+            ref_state['exp_avg_sq'],
+            ref_state['bias_steps'][0],
+        )
+        for actual, wanted in zip(snapshot(), expected_state, strict=True):
+            torch.testing.assert_close(actual, wanted)
+        before_pause = snapshot()
+    assert opt.bias_steps.tolist() == [4, 0, 2]

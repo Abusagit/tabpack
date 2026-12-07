@@ -19,6 +19,7 @@ def grouped_dot(
     Addend,
     ALPHA: tl.constexpr,
     BETA: tl.constexpr,
+    ROUND_OUTPUT: tl.constexpr,
 ):
     task = tl.program_id(0)
     problem = tl.load(Tasks + task * 3)
@@ -53,13 +54,16 @@ def grouped_dot(
             (reduction[:, None] < k) & (cols[None, :] < n),
             0,
         )
-        accumulator = tl.dot(a, b, accumulator)
+        accumulator = tl.dot(a, b.to(a.dtype), accumulator)
     if BIAS:
-        accumulator += tl.load(Bias + bias_offset + cols, cols < n, 0)[None, :]
+        bias = tl.load(Bias + bias_offset + cols, cols < n, 0).to(A.dtype.element_ty)
+        accumulator += bias[None, :]
     offsets = co + rows[:, None] * cm + cols[None, :]
     valid = (rows[:, None] < m) & (cols[None, :] < n)
     if ALPHA != 1.0:
         accumulator = accumulator * ALPHA
     if BETA != 0.0:
         accumulator += BETA * tl.load(Addend + offsets, valid, 0).to(tl.float32)
+    if ROUND_OUTPUT:
+        accumulator = accumulator.to(A.dtype.element_ty)
     tl.store(C + offsets, accumulator, valid)

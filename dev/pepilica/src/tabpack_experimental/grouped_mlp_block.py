@@ -77,6 +77,41 @@ def _block_pointwise(
         tl.store(Y + j, v, valid)
 
 
+_GRAD_ZERO_BLOCK = 2048
+
+
+@triton.jit
+def _zero_unwritten_gradients(DW, DB, Tasks, BLOCK: tl.constexpr):
+    task = Tasks + tl.program_id(0) * 3
+    is_bias = tl.load(task)
+    start = tl.load(task + 1)
+    count = tl.load(task + 2)
+    j = tl.arange(0, BLOCK)
+    if is_bias:
+        if DB is not None:
+            tl.store(DB + start + j, 0, j < count)
+    else:
+        if DW is not None:
+            tl.store(DW + start + j, 0, j < count)
+
+
+def _gradient_zero_tasks(shapes, selected, device):
+    tasks = []
+    wo = bo = 0
+    participants = set(selected)
+    for i, (h, d) in enumerate(shapes):
+        size = h * d
+        if i not in participants:
+            for is_bias, offset, length in ((0, wo, size), (1, bo, h)):
+                tasks.extend(
+                    (is_bias, offset + start, min(_GRAD_ZERO_BLOCK, length - start))
+                    for start in range(0, length, _GRAD_ZERO_BLOCK)
+                )
+        wo += size
+        bo += h
+    return torch.tensor(tasks, dtype=torch.int64, device=device) if tasks else None
+
+
 class _SquareGemm:
     def __init__(self, widths, batch, layout, participating, device, tile):
         from tabpack_experimental.active_fixed_slot import ActiveSlotPlan
@@ -174,7 +209,7 @@ class _RectangularGemm:
         if dx is not None:
             p.input_grad.run(dz, weight, dx)
         if dw is not None:
-            p.weight_grad.run(dz, x, dw)
+            p.weight_grad.run(dz, x, dw, round_output=True)
         if db is not None and len(p.bias_tasks):
             _bias_gradient[(len(p.bias_tasks),)](
                 dz, db, p.forward.descriptors, p.bias_tasks, 128, 32, num_warps=4
@@ -190,6 +225,7 @@ class _BlockPlan:
     carry: bool
     has_dropout: bool
     stochastic: bool
+    gradient_zero_tasks: torch.Tensor | None
 
     @property
     def inputs(self):
@@ -246,6 +282,7 @@ class _GroupedLayer(torch.autograd.Function):
         )
         ctx.save_for_backward(x, weight, preactivation, seed, plan.keep)
         ctx.plan, ctx.activation, ctx.dropout = plan, activation, dropout
+        ctx.bias_dtype = bias.dtype
         return out
 
     @staticmethod
@@ -259,9 +296,18 @@ class _GroupedLayer(torch.autograd.Function):
             dy, preactivation, dz, 'backward', ctx.activation, ctx.dropout, seed
         )
         dx = torch.empty_like(x) if ctx.needs_input_grad[0] else None
-        dw = torch.zeros_like(weight) if ctx.needs_input_grad[1] else None
-        db = x.new_zeros(g.bias_size) if ctx.needs_input_grad[2] else None
+        # Active tiles overwrite their slots. Dense autograd gradients still need
+        # zeros in every slot the layer did not execute.
+        dw = torch.empty_like(weight) if ctx.needs_input_grad[1] else None
+        db = (
+            x.new_empty((g.bias_size,), dtype=ctx.bias_dtype)
+            if ctx.needs_input_grad[2]
+            else None
+        )
         g.backward(dz, x, weight, dx, dw, db)
+        tasks = plan.gradient_zero_tasks
+        if tasks is not None and (dw is not None or db is not None):
+            _zero_unwritten_gradients[(len(tasks),)](dw, db, tasks, _GRAD_ZERO_BLOCK)
         if dx is not None and plan.carry and not plan.all_participating:
             plan.pointwise(dy, None, dx, 'carry', ctx.activation)
         return dx, dw, db, None, None, None, None
@@ -394,6 +440,7 @@ class GroupedMLPBlock(nn.Module):
                     self.square,
                     any(self.dropout[i] > 0 for i in selected),
                     any(0 < self.dropout[i] < 1 for i in selected),
+                    _gradient_zero_tasks(self.shapes, selected, self.weight.device),
                 )
             self._plans[key] = plan
             if len(self._plans) > self.cache_size:
@@ -422,10 +469,14 @@ class GroupedMLPBlock(nn.Module):
             seed.device != x.device or seed.dtype != torch.int64 or seed.numel() != 1
         ):
             raise ValueError('Expected a scalar int64 seed on the activation device')
+        weight, bias = self.weight, self.bias
+        if plan.gradient_zero_tasks is None:
+            # With every slot participating, one cast saves repeated FP32 tile loads.
+            weight, bias = weight.to(x.dtype), bias.to(x.dtype)
         return _GroupedLayer.apply(
             x,
-            self.weight.to(x.dtype),
-            self.bias.to(x.dtype),
+            weight,
+            bias,
             seed,
             plan,
             self.activation,

@@ -30,7 +30,7 @@ def _bias_gradient(DZ, DB, Descriptors, Tasks, BM: tl.constexpr, BN: tl.constexp
             0,
         )
         total += tl.sum(values.to(tl.float32), 0)
-    tl.store(DB + bias_base + columns, total, columns < width)
+    tl.store(DB + bias_base + columns, total.to(DZ.dtype.element_ty), columns < width)
 
 
 def matrix_shapes(values):
@@ -84,14 +84,27 @@ class FixedSlotGemm:
             -1, 3
         )
 
-    def run(self, a, b, out, *, bias=None, addend=None, alpha=1.0, beta=0.0):
+    def run(
+        self,
+        a,
+        b,
+        out,
+        *,
+        bias=None,
+        addend=None,
+        alpha=1.0,
+        beta=0.0,
+        round_output=False,
+    ):
+        low_precision = (torch.float16, torch.bfloat16)
+        storage_types = (*low_precision, torch.float32)
         if (
-            a.dtype not in (torch.float16, torch.bfloat16)
-            or b.dtype != a.dtype
-            or out.dtype != a.dtype
+            a.dtype not in low_precision
+            or b.dtype not in storage_types
+            or out.dtype not in (storage_types if round_output else (a.dtype,))
             or any(t.device != self.descriptors.device for t in (a, b, out))
         ):
-            raise ValueError('Expected matching CUDA FP16/BF16 GEMM buffers')
+            raise ValueError('Expected CUDA GEMM buffers with FP16/BF16 compute')
         if beta and addend is None:
             raise ValueError('A nonzero beta requires an addend')
         if len(self.tasks):
@@ -107,6 +120,7 @@ class FixedSlotGemm:
                 addend,
                 alpha,
                 beta,
+                round_output,
                 num_warps=4,
             )
         return out

@@ -76,7 +76,13 @@ class EpochWindows:
         tracker,
         capture_phase=None,
         torch_options=None,
+        layer_timings=False,
+        stop_after=None,
     ):
+        if layer_timings or stop_after is not None:
+            raise ValueError(
+                '--measure-epochs does not support --layer-timings or a step budget'
+            )
         self.epochs = tuple(epochs)
         self.mode, self.out = mode, Path(out)
         self.steps_per_epoch = steps_per_epoch
@@ -162,6 +168,7 @@ class EpochWindows:
                 }
         return {
             'mode': self.mode,
+            'window_complete': self.done,
             'requested_epochs': list(self.epochs),
             'epochs': results,
             'steps_per_epoch': self.steps_per_epoch,

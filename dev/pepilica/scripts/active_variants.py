@@ -19,6 +19,9 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--mode', choices=('train', 'infer'), default='train')
+    parser.add_argument('--layer-timings', action='store_true')
+    parser.add_argument('--stop-after-profile', action='store_true')
     parser.add_argument('--measure-epochs', type=int, nargs='+')
     args, _ = parser.parse_known_args(argv)
     custom = argparse.ArgumentParser(add_help=False)
@@ -26,6 +29,12 @@ def main(argv=None):
     custom.add_argument('--variant', default=DEFAULT_VARIANT)
     selected, common_argv = custom.parse_known_args(argv)
     common_argv.extend(['--variant', selected.variant])
+    if args.mode == 'infer' and (selected.variant != 'native' or args.measure_epochs):
+        parser.error('Inference requires --variant native and no --measure-epochs')
+    if args.layer_timings and (selected.variant != 'native' or args.measure_epochs):
+        parser.error('--layer-timings requires --variant native and no epoch windows')
+    if args.measure_epochs and args.stop_after_profile:
+        parser.error('--stop-after-profile cannot be combined with --measure-epochs')
     if args.measure_epochs and (
         min(args.measure_epochs) < 1
         or args.measure_epochs != sorted(set(args.measure_epochs))

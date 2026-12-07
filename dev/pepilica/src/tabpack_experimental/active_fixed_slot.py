@@ -49,8 +49,8 @@ def active_slot_mm(
             (cols[None, :] < width) & (k[:, None] < width),
             0,
         )
-        acc += tl.dot(x, w)
-    bias = tl.load(B + bias_col + cols, cols < width, 0)
+        acc += tl.dot(x, w.to(x.dtype))
+    bias = tl.load(B + bias_col + cols, cols < width, 0).to(X.dtype.element_ty)
     tl.store(
         Y + rows[:, None] * STRIDE + col + cols[None, :],
         acc + bias[None, :],
@@ -98,7 +98,7 @@ def active_slot_dx(
             (k[:, None] < width) & (cols[None, :] < width),
             0,
         )
-        acc += tl.dot(dy, w)
+        acc += tl.dot(dy, w.to(dy.dtype))
     tl.store(
         DX + rows[:, None] * STRIDE + col + cols[None, :],
         acc,
@@ -149,7 +149,7 @@ def active_slot_dw(
         acc += tl.dot(dy, x)
     tl.store(
         DW + wo + rows[:, None] * width + cols[None, :],
-        acc,
+        acc.to(X.dtype.element_ty),
         (rows[:, None] < width) & (cols[None, :] < width),
     )
 
@@ -180,7 +180,7 @@ def active_slot_db(
             0,
         )
         acc += tl.sum(values.to(tl.float32), axis=0)
-    tl.store(DB + bias_col + cols, acc, cols < width)
+    tl.store(DB + bias_col + cols, acc.to(DY.dtype.element_ty), cols < width)
 
 
 class ActiveSlotPlan:

@@ -4,8 +4,6 @@
   "n_models": 64,
   "max_ensemble_size": 32,
   "widths": [
-    64,
-    128,
     256,
     384,
     512
@@ -31,5 +29,6 @@
   "model_patience": 16,
   "ensemble_patience": 32,
   "profile_epoch": 3,
-  "dataset": "maps-routing"
+  "dataset": "maps-routing",
+  "width_seed": 0
 }

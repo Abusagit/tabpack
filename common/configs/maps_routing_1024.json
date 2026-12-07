@@ -9,6 +9,7 @@
     256,
     384,
     512,
+    768,
     1024
   ],
   "depth_min": 1,
@@ -32,5 +33,6 @@
   "model_patience": 16,
   "ensemble_patience": 32,
   "profile_epoch": 3,
-  "dataset": "maps-routing"
+  "dataset": "maps-routing",
+  "width_seed": 0
 }

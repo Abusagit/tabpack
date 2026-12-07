@@ -66,6 +66,8 @@ class _BoundedInstrumenter(Instrumenter):
 def sample_hyperparameters(cfg: dict) -> list[dict]:
     """Per-model hyperparameters (same sampling as dev/pepilica/scripts/run_*.py)."""
     rng = random.Random(cfg['seed'])
+    # Paired benchmarks keep other member draws identical when width choices change.
+    width_rng = random.Random(cfg['width_seed']) if 'width_seed' in cfg else rng
 
     def loguniform(bounds):
         return math.exp(rng.uniform(*map(math.log, bounds)))
@@ -73,7 +75,7 @@ def sample_hyperparameters(cfg: dict) -> list[dict]:
     result = []
     for _ in range(cfg['n_models']):
         model = {
-            'd_block': rng.choice(cfg['widths']),
+            'd_block': width_rng.choice(cfg['widths']),
             'n_blocks': rng.randint(cfg['depth_min'], cfg['depth_max']),
         }
         if cfg.get('embedding_dims'):

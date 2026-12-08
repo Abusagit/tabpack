@@ -1,0 +1,693 @@
+{
+  "hypothesis": "H3 fused numerical cosine embeddings and first Linear without full embedding activation materialization",
+  "base_commit": "9e88871ffc7a44a21e0c00c936c47d963771d52a",
+  "selected": "wide_full",
+  "selected_run": "20261203T202845Z-4673d23b",
+  "canonical_correctness_run": "20261203T203508Z-4350c07d",
+  "canonical_correctness": {
+    "torch": "2.14.0+cu126",
+    "gpu": "NVIDIA RTX A4000",
+    "canonical_setup": "common.run.setup_torch({})",
+    "flags": {
+      "allow_tf32": false,
+      "allow_bf16_reduced_precision_reduction": false
+    },
+    "cases": [
+      {
+        "shape": [
+          2,
+          19,
+          7,
+          8,
+          32,
+          5
+        ],
+        "shared": false,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradients": {
+          "0": {
+            "relative_l2": 7.339309604503796e-08,
+            "max_abs": 1.9073486328125e-06,
+            "finite": true
+          },
+          "2": {
+            "relative_l2": 9.818465684929834e-08,
+            "max_abs": 1.9073486328125e-06,
+            "finite": true
+          },
+          "3": {
+            "relative_l2": 7.168117122091644e-08,
+            "max_abs": 1.9073486328125e-06,
+            "finite": true
+          },
+          "4": {
+            "relative_l2": 8.791781880290728e-08,
+            "max_abs": 2.384185791015625e-07,
+            "finite": true
+          },
+          "5": {
+            "relative_l2": 7.413307301362693e-09,
+            "max_abs": 5.960464477539063e-08,
+            "finite": true
+          },
+          "6": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "7": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          }
+        }
+      },
+      {
+        "shape": [
+          2,
+          31,
+          11,
+          4,
+          48,
+          0
+        ],
+        "shared": true,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradients": {
+          "0": {
+            "relative_l2": 3.6588428287132047e-08,
+            "max_abs": 9.5367431640625e-07,
+            "finite": true
+          },
+          "2": {
+            "relative_l2": 6.83002880919048e-08,
+            "max_abs": 2.384185791015625e-06,
+            "finite": true
+          },
+          "3": {
+            "relative_l2": 8.271197060594204e-08,
+            "max_abs": 2.86102294921875e-06,
+            "finite": true
+          },
+          "4": {
+            "relative_l2": 9.585027527236889e-08,
+            "max_abs": 4.76837158203125e-07,
+            "finite": true
+          },
+          "5": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "6": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "7": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          }
+        }
+      },
+      {
+        "shape": [
+          2,
+          16,
+          612,
+          32,
+          512,
+          477
+        ],
+        "shared": false,
+        "forward": {
+          "relative_l2": 7.384145283140242e-05,
+          "max_abs": 0.0625,
+          "finite": true
+        },
+        "gradients": {
+          "0": {
+            "relative_l2": 8.61900986137698e-08,
+            "max_abs": 6.103515625e-05,
+            "finite": true
+          },
+          "2": {
+            "relative_l2": 7.928194634132524e-08,
+            "max_abs": 2.288818359375e-05,
+            "finite": true
+          },
+          "3": {
+            "relative_l2": 7.925958556143087e-08,
+            "max_abs": 1.9073486328125e-05,
+            "finite": true
+          },
+          "4": {
+            "relative_l2": 7.477444796677446e-08,
+            "max_abs": 1.9073486328125e-06,
+            "finite": true
+          },
+          "5": {
+            "relative_l2": 3.3202071647586706e-10,
+            "max_abs": 2.384185791015625e-07,
+            "finite": true
+          },
+          "6": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "7": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          }
+        }
+      }
+    ],
+    "model": {
+      "steps": [
+        {
+          "step": 0,
+          "forward": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "gradient_max_relative_l2": 1.542462655379495e-07
+        },
+        {
+          "step": 1,
+          "forward": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "gradient_max_relative_l2": 1.301627747807288e-07
+        },
+        {
+          "step": 2,
+          "forward": {
+            "relative_l2": 0.0,
+            "max_abs": 0.0,
+            "finite": true
+          },
+          "gradient_max_relative_l2": 1.1543285438619932e-07
+        }
+      ],
+      "parameters": {
+        "num_module.weight": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "num_module.bias": {
+          "relative_l2": 7.24236457472216e-08,
+          "max_abs": 8.149072527885437e-10,
+          "finite": true
+        },
+        "num_module.elementwise_affine_weight": {
+          "relative_l2": 2.762849282689217e-09,
+          "max_abs": 7.450580596923828e-09,
+          "finite": true
+        },
+        "num_module.elementwise_affine_bias": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.0.linear.weight": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.0.linear.bias": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.1.linear.weight": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.1.linear.bias": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.2.linear.weight": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "backbone.blocks.2.linear.bias": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "output.weight": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "output.bias": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    },
+    "stage": "wide_full"
+  },
+  "variants": {
+    "full_bn128": {
+      "run_id": "20261203T200704Z-1c123cd6",
+      "summary": {
+        "case": "h3_full",
+        "module": "dev.veleboks.hypotheses.h3_full",
+        "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+        "config": {
+          "name": "homecredit-default-diverse-embeddings-grouped",
+          "seed": 0,
+          "n_models": 16,
+          "max_ensemble_size": 32,
+          "widths": [
+            64,
+            128,
+            256,
+            384,
+            512
+          ],
+          "depth_min": 1,
+          "depth_max": 4,
+          "dropout_max": 0.5,
+          "adamw_lr": [
+            0.0001,
+            0.005
+          ],
+          "muon_lr": [
+            0.001,
+            0.1
+          ],
+          "weight_decay": [
+            0.001,
+            1.0
+          ],
+          "batch_size": 256,
+          "max_epochs": null,
+          "inference_batch_size": 256,
+          "model_patience": 16,
+          "ensemble_patience": 32,
+          "profile_epoch": 3,
+          "dataset": "homecredit-default",
+          "embedding_dims": [
+            4,
+            8,
+            16,
+            32
+          ],
+          "init_scale": [
+            0.001,
+            20.0
+          ],
+          "autocast": "bfloat16",
+          "use_paper_cache": false,
+          "use_cublas_muon": true,
+          "muon_skip_zero_updates": false,
+          "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+        },
+        "environment": {
+          "python": "3.11.17",
+          "torch": "2.14.0+cu126",
+          "cuda_runtime": "12.6",
+          "triton": "3.8.0",
+          "gpu": "NVIDIA RTX A4000",
+          "compute_capability": "8.6",
+          "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+          "host": "imladris"
+        },
+        "protocol": {
+          "order": [
+            "baseline",
+            "h3_full",
+            "h3_full",
+            "baseline"
+          ],
+          "wait": 20,
+          "warmup": 3,
+          "active": 40,
+          "epoch": 1,
+          "training": "unmodified common.run",
+          "primary": "synchronized active-window wall ms/step"
+        },
+        "reports": [
+          "/home/skobeleviv/tabpack-runs/20261203T200704Z-1c123cd6/output/benchmark/0-baseline/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T200704Z-1c123cd6/output/benchmark/1-h3_full/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T200704Z-1c123cd6/output/benchmark/2-h3_full/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T200704Z-1c123cd6/output/benchmark/3-baseline/report.json"
+        ],
+        "baseline": {
+          "wall_ms": 117.48576395912096,
+          "phase_sum_ms": 117.46531853750784,
+          "peak_mib": 5435.052734375,
+          "wall_windows_ms": [
+            117.29691524524242,
+            117.6746126729995
+          ],
+          "phases_ms": {
+            "gather": 0.09194280067458749,
+            "forward": 17.494949626922608,
+            "loss": 0.018586000078357756,
+            "backward": 35.67705588340759,
+            "optimizer": 64.18081302642823,
+            "zero_grad": 0.00197119999647839
+          }
+        },
+        "candidate": {
+          "wall_ms": 127.88852686062455,
+          "phase_sum_ms": 127.86825490019255,
+          "peak_mib": 5148.57763671875,
+          "wall_windows_ms": [
+            127.65671135857701,
+            128.1203423626721
+          ],
+          "phases_ms": {
+            "gather": 0.09148160070180893,
+            "forward": 31.23871991634369,
+            "loss": 0.01740800025872886,
+            "backward": 32.27228693962097,
+            "optimizer": 64.24638724327087,
+            "zero_grad": 0.00197119999647839
+          }
+        },
+        "wall_reduction_percent": -8.854488025564722,
+        "forward_reduction_percent": -78.55850163907351
+      }
+    },
+    "wide_forward_eager_recompute_backward": {
+      "run_id": "20261203T201207Z-9b0c70a2",
+      "summary": {
+        "case": "h3_wide",
+        "module": "dev.veleboks.hypotheses.h3_wide",
+        "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+        "config": {
+          "name": "homecredit-default-diverse-embeddings-grouped",
+          "seed": 0,
+          "n_models": 16,
+          "max_ensemble_size": 32,
+          "widths": [
+            64,
+            128,
+            256,
+            384,
+            512
+          ],
+          "depth_min": 1,
+          "depth_max": 4,
+          "dropout_max": 0.5,
+          "adamw_lr": [
+            0.0001,
+            0.005
+          ],
+          "muon_lr": [
+            0.001,
+            0.1
+          ],
+          "weight_decay": [
+            0.001,
+            1.0
+          ],
+          "batch_size": 256,
+          "max_epochs": null,
+          "inference_batch_size": 256,
+          "model_patience": 16,
+          "ensemble_patience": 32,
+          "profile_epoch": 3,
+          "dataset": "homecredit-default",
+          "embedding_dims": [
+            4,
+            8,
+            16,
+            32
+          ],
+          "init_scale": [
+            0.001,
+            20.0
+          ],
+          "autocast": "bfloat16",
+          "use_paper_cache": false,
+          "use_cublas_muon": true,
+          "muon_skip_zero_updates": false,
+          "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+        },
+        "environment": {
+          "python": "3.11.17",
+          "torch": "2.14.0+cu126",
+          "cuda_runtime": "12.6",
+          "triton": "3.8.0",
+          "gpu": "NVIDIA RTX A4000",
+          "compute_capability": "8.6",
+          "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+          "host": "imladris"
+        },
+        "protocol": {
+          "order": [
+            "baseline",
+            "h3_wide",
+            "h3_wide",
+            "baseline"
+          ],
+          "wait": 20,
+          "warmup": 3,
+          "active": 40,
+          "epoch": 1,
+          "training": "unmodified common.run",
+          "primary": "synchronized active-window wall ms/step"
+        },
+        "reports": [
+          "/home/skobeleviv/tabpack-runs/20261203T201207Z-9b0c70a2/output/benchmark/0-baseline/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T201207Z-9b0c70a2/output/benchmark/1-h3_wide/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T201207Z-9b0c70a2/output/benchmark/2-h3_wide/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T201207Z-9b0c70a2/output/benchmark/3-baseline/report.json"
+        ],
+        "baseline": {
+          "wall_ms": 117.5887314369902,
+          "phase_sum_ms": 117.56746315961064,
+          "peak_mib": 5435.052734375,
+          "wall_windows_ms": [
+            117.55190740805119,
+            117.62555546592921
+          ],
+          "phases_ms": {
+            "gather": 0.09205760061740875,
+            "forward": 17.51406075954437,
+            "loss": 0.018637600215151907,
+            "backward": 35.71091194152832,
+            "optimizer": 64.22988805770873,
+            "zero_grad": 0.0019071999966399746
+          }
+        },
+        "candidate": {
+          "wall_ms": 133.99469089927152,
+          "phase_sum_ms": 133.9740298019824,
+          "peak_mib": 5438.962890625,
+          "wall_windows_ms": [
+            133.99127144366503,
+            133.998110354878
+          ],
+          "phases_ms": {
+            "gather": 0.0918784008361399,
+            "forward": 19.0905344247818,
+            "loss": 0.018419600231572984,
+            "backward": 50.535962200164796,
+            "optimizer": 64.2351999759674,
+            "zero_grad": 0.0020352000006823804
+          }
+        },
+        "wall_reduction_percent": -13.951982695784437,
+        "forward_reduction_percent": -9.00118874132787
+      }
+    },
+    "wide_full": {
+      "run_id": "20261203T202845Z-4673d23b",
+      "summary": {
+        "case": "h3_wide_full",
+        "module": "dev.veleboks.hypotheses.h3_wide_full",
+        "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+        "config": {
+          "name": "homecredit-default-diverse-embeddings-grouped",
+          "seed": 0,
+          "n_models": 16,
+          "max_ensemble_size": 32,
+          "widths": [
+            64,
+            128,
+            256,
+            384,
+            512
+          ],
+          "depth_min": 1,
+          "depth_max": 4,
+          "dropout_max": 0.5,
+          "adamw_lr": [
+            0.0001,
+            0.005
+          ],
+          "muon_lr": [
+            0.001,
+            0.1
+          ],
+          "weight_decay": [
+            0.001,
+            1.0
+          ],
+          "batch_size": 256,
+          "max_epochs": null,
+          "inference_batch_size": 256,
+          "model_patience": 16,
+          "ensemble_patience": 32,
+          "profile_epoch": 3,
+          "dataset": "homecredit-default",
+          "embedding_dims": [
+            4,
+            8,
+            16,
+            32
+          ],
+          "init_scale": [
+            0.001,
+            20.0
+          ],
+          "autocast": "bfloat16",
+          "use_paper_cache": false,
+          "use_cublas_muon": true,
+          "muon_skip_zero_updates": false,
+          "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+        },
+        "environment": {
+          "python": "3.11.17",
+          "torch": "2.14.0+cu126",
+          "cuda_runtime": "12.6",
+          "triton": "3.8.0",
+          "gpu": "NVIDIA RTX A4000",
+          "compute_capability": "8.6",
+          "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+          "host": "imladris"
+        },
+        "protocol": {
+          "order": [
+            "baseline",
+            "h3_wide_full",
+            "h3_wide_full",
+            "baseline"
+          ],
+          "wait": 20,
+          "warmup": 3,
+          "active": 40,
+          "epoch": 1,
+          "training": "unmodified common.run",
+          "primary": "synchronized active-window wall ms/step"
+        },
+        "reports": [
+          "/home/skobeleviv/tabpack-runs/20261203T202845Z-4673d23b/output/benchmark/0-baseline/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T202845Z-4673d23b/output/benchmark/1-h3_wide_full/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T202845Z-4673d23b/output/benchmark/2-h3_wide_full/report.json",
+          "/home/skobeleviv/tabpack-runs/20261203T202845Z-4673d23b/output/benchmark/3-baseline/report.json"
+        ],
+        "baseline": {
+          "wall_ms": 117.38605997525156,
+          "phase_sum_ms": 117.36613164879671,
+          "peak_mib": 5435.052734375,
+          "wall_windows_ms": [
+            117.27026144508272,
+            117.50185850542039
+          ],
+          "phases_ms": {
+            "gather": 0.09094400051981211,
+            "forward": 17.474393582344057,
+            "loss": 0.018509600218385457,
+            "backward": 35.64634871482849,
+            "optimizer": 64.134015750885,
+            "zero_grad": 0.0019200000009732322
+          }
+        },
+        "candidate": {
+          "wall_ms": 116.43135114572942,
+          "phase_sum_ms": 116.41120047973091,
+          "peak_mib": 5148.57763671875,
+          "wall_windows_ms": [
+            116.20978997088969,
+            116.65291232056916
+          ],
+          "phases_ms": {
+            "gather": 0.0920324007049203,
+            "forward": 19.108211112022403,
+            "loss": 0.018432400259189307,
+            "backward": 32.892032051086424,
+            "optimizer": 64.29847011566162,
+            "zero_grad": 0.0020223999963491224
+          }
+        },
+        "wall_reduction_percent": 0.8133068183082459,
+        "forward_reduction_percent": -9.34978099228083
+      }
+    }
+  },
+  "module_sha256": {
+    "dev/veleboks/hypotheses/h3_wide_full.py": "93d9db1e184563596390ad7dae5caf8be07c2376ae5b033c63e244c14daacbd5",
+    "dev/veleboks/hypotheses/h3_fused.py": "392046b485cd2746eaf1d4b56ec4946886ff6bafbdb4f46a789f0503768e5ed5",
+    "dev/veleboks/hypotheses/h3_wide.py": "7569554e520a4ea4c7620608154a64063ad33cb8778555a7511375ac8e176daa",
+    "dev/veleboks/hypotheses/h3_full.py": "e161ac95f7a83e3d372ca1b0d4d0d25de4429a5fdab23222dc87646ad9234a9c"
+  },
+  "module_sources_match_performance_and_correctness_snapshots": true,
+  "profile": {
+    "run_id": "20261203T202845Z-4673d23b",
+    "kernels": {
+      "_implicit_embedding_gemm": {
+        "count": 3,
+        "diagnostic_gpu_ms_per_step": 16.845291333333336
+      },
+      "_implicit_dw": {
+        "count": 3,
+        "diagnostic_gpu_ms_per_step": 17.044757999999998
+      },
+      "_embedding_dx_params": {
+        "count": 3,
+        "diagnostic_gpu_ms_per_step": 13.499040666666666
+      }
+    },
+    "large_embedding_cpu_ops": {
+      "aten::cos": 0,
+      "aten::sin": 0,
+      "aten::addcmul": 0,
+      "aten::cat": 0
+    },
+    "interpretation": "No full numerical embedding or dEmbedding tensor materialized by the custom path; input/category data and parameter-gradient reduction partials remain. Profiled times diagnostic only, clean ABBA is primary."
+  },
+  "excluded": [
+    {
+      "run_id": "20261203T194833Z-8745ce97",
+      "reason": "Old SSH transport disconnected after only partialABBA; initial BN128forward+eagerbackward timing not accepted"
+    },
+    {
+      "run_id": "20261203T195153Z-775c762a",
+      "reason": "Oldtransport disconnected while awaitingGPUlease; no checkresult"
+    }
+  ],
+  "limitations": [
+    "Only CUDA BF16-autocast CosineEmbeddingsPack first-order training prototype; default productbehavior unchanged unlessinstallcalled",
+    "Short speed/correctness checks, not training-to-convergence quality proof",
+    "Best training effect0.81% is small; forward is9.35%slower despite no globalfull numericalembedding activation",
+    "ImplicitdW regeneratesembeddingtiles for each output-width128tile (4times atN512); no additional tuningexperiment was performed",
+    "Categoricalonehot remainsmaterialized; parametergradientpartials38.25MiB atcanonicalshape remain"
+  ]
+}

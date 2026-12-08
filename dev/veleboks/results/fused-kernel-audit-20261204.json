@@ -1,0 +1,460 @@
+{
+  "run_id": "20261203T202845Z-4673d23b",
+  "source": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/output/benchmark/profile/trace.json",
+  "environment": {
+    "python": "3.11.17",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+    "host": "imladris"
+  },
+  "shape": {
+    "P": 16,
+    "B": 256,
+    "F": 612,
+    "Emax": 32,
+    "K": 20061,
+    "Nmax": 512
+  },
+  "kernels": {
+    "_implicit_embedding_gemm": {
+      "gpu_ms_samples": [
+        16.687286,
+        17.074358,
+        16.77423
+      ],
+      "gpu_ms_mean": 16.845291333333332,
+      "launch": {
+        "External id": 1119,
+        "queued": 0,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "correlation": 10470,
+        "registers per thread": 255,
+        "shared memory": 86528,
+        "blocks per SM": 1.3333333730697632,
+        "warps per SM": 10.666666984558105,
+        "grid": [
+          4,
+          1,
+          16
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "est. achieved occupancy %": 0,
+        "occupancy": {
+          "activeBlocksPerMultiprocessor": 0,
+          "limitingFactors": "SMEM",
+          "blockLimitRegs": 1,
+          "blockLimitSharedMem": 0,
+          "blockLimitWarps": 6,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 65536,
+          "allocatedSharedMemPerBlock": 87552
+        },
+        "graph id": 0,
+        "graph node id": 0,
+        "channel": 0,
+        "channel_type": 1
+      },
+      "compiler_metadata": {
+        "hash": "2c67b8c7fd48da61c1e419fc964fa7a0efc600e34afccb3b93bc4eecde6907ef",
+        "target": {
+          "backend": "cuda",
+          "arch": 86,
+          "warp_size": 32
+        },
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2,
+        "warp_size": 32,
+        "maxnreg": null,
+        "ptx_version": null,
+        "ptx_options": null,
+        "ir_override": null,
+        "enable_fp_fusion": false,
+        "enable_reflect_ftz": true,
+        "launch_cooperative_grid": false,
+        "launch_pdl": false,
+        "supported_fp8_dtypes": [
+          "fp8e4b15",
+          "fp8e5"
+        ],
+        "deprecated_fp8_dot_operand_dtypes": [],
+        "default_dot_input_precision": "tf32",
+        "allowed_dot_input_precisions": [
+          "tf32",
+          "tf32x3",
+          "ieee",
+          "bf16x3",
+          "bf16x6"
+        ],
+        "max_num_imprecise_acc_default": 0,
+        "extern_libs": [
+          [
+            "libdevice",
+            "/home/skobeleviv/tabpack-envs/torch214/lib/python3.11/site-packages/triton/backends/nvidia/lib/libdevice.10.bc"
+          ]
+        ],
+        "debug": false,
+        "backend_name": "cuda",
+        "sanitize_overflow": true,
+        "arch": "sm86",
+        "instrumentation_mode": "",
+        "triton_version": "3.8.0",
+        "tensordesc_meta": [],
+        "shared": 86528,
+        "tmem_size": 0,
+        "global_scratch_size": 0,
+        "global_scratch_align": 1,
+        "profile_scratch_size": 0,
+        "profile_scratch_align": 1,
+        "name": "_implicit_embedding_gemm"
+      },
+      "ttgir_layouts": [
+        "#blocked = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 32], warpsPerCTA = [8, 1], order = [1, 0]}>",
+        "#blocked1 = #ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [8], order = [0]}>",
+        "#blocked2 = #ttg.blocked<{sizePerThread = [2], threadsPerWarp = [32], warpsPerCTA = [8], order = [0]}>",
+        "#blocked3 = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [32, 1], warpsPerCTA = [1, 8], order = [0, 1]}>",
+        "#blocked4 = #ttg.blocked<{sizePerThread = [1, 8], threadsPerWarp = [1, 32], warpsPerCTA = [4, 2], order = [1, 0]}>",
+        "#blocked5 = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 32], warpsPerCTA = [1, 8], order = [0, 1]}>",
+        "#mma = #ttg.nvidia_mma<{versionMajor = 2, versionMinor = 0, warpsPerCTA = [1, 8], instrShape = [16, 8]}>",
+        "#shared = #ttg.swizzled_shared<{vec = 1, perPhase = 1, maxPhase = 1, order = [0, 1]}>",
+        "#shared1 = #ttg.swizzled_shared<{vec = 1, perPhase = 1, maxPhase = 1, order = [0]}>",
+        "#shared2 = #ttg.swizzled_shared<{vec = 8, perPhase = 1, maxPhase = 4, order = [0, 1]}>",
+        "#shared3 = #ttg.swizzled_shared<{vec = 8, perPhase = 2, maxPhase = 4, order = [1, 0]}>"
+      ],
+      "ptx_counts": {
+        "sin.approx": 0,
+        "cos.approx": 0,
+        "mma.sync": 64,
+        "ld.local": 24,
+        "st.local": 16,
+        "0f3F22F983": 8
+      },
+      "local_depot_bytes": [
+        28
+      ],
+      "cache": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/output/triton-cache/FRT3RR75JDNGDQPEDH6JMT5HUDX4MAHDJL6MWO4TXRHOZXTJA7XQ"
+    },
+    "_implicit_dw": {
+      "gpu_ms_samples": [
+        16.361459,
+        17.45484,
+        17.317974999999997
+      ],
+      "gpu_ms_mean": 17.044757999999998,
+      "launch": {
+        "External id": 1877,
+        "queued": 0,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "correlation": 12997,
+        "registers per thread": 168,
+        "shared memory": 28672,
+        "blocks per SM": 418.6666564941406,
+        "warps per SM": 1674.6666259765625,
+        "grid": [
+          4,
+          314,
+          16
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "est. achieved occupancy %": 25,
+        "occupancy": {
+          "activeBlocksPerMultiprocessor": 3,
+          "limitingFactors": "REGS|SMEM",
+          "blockLimitRegs": 3,
+          "blockLimitSharedMem": 3,
+          "blockLimitWarps": 12,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 21504,
+          "allocatedSharedMemPerBlock": 29696
+        },
+        "graph id": 0,
+        "graph node id": 0,
+        "channel": 0,
+        "channel_type": 1
+      },
+      "compiler_metadata": {
+        "hash": "69859c516a6d0de55fa4cb07acbc67814b917bf80ddeb483514c9759d3ce7c99",
+        "target": {
+          "backend": "cuda",
+          "arch": 86,
+          "warp_size": 32
+        },
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2,
+        "warp_size": 32,
+        "maxnreg": null,
+        "ptx_version": null,
+        "ptx_options": null,
+        "ir_override": null,
+        "enable_fp_fusion": false,
+        "enable_reflect_ftz": true,
+        "launch_cooperative_grid": false,
+        "launch_pdl": false,
+        "supported_fp8_dtypes": [
+          "fp8e4b15",
+          "fp8e5"
+        ],
+        "deprecated_fp8_dot_operand_dtypes": [],
+        "default_dot_input_precision": "tf32",
+        "allowed_dot_input_precisions": [
+          "tf32",
+          "tf32x3",
+          "ieee",
+          "bf16x3",
+          "bf16x6"
+        ],
+        "max_num_imprecise_acc_default": 0,
+        "extern_libs": [
+          [
+            "libdevice",
+            "/home/skobeleviv/tabpack-envs/torch214/lib/python3.11/site-packages/triton/backends/nvidia/lib/libdevice.10.bc"
+          ]
+        ],
+        "debug": false,
+        "backend_name": "cuda",
+        "sanitize_overflow": true,
+        "arch": "sm86",
+        "instrumentation_mode": "",
+        "triton_version": "3.8.0",
+        "tensordesc_meta": [],
+        "shared": 28672,
+        "tmem_size": 0,
+        "global_scratch_size": 0,
+        "global_scratch_align": 1,
+        "profile_scratch_size": 0,
+        "profile_scratch_align": 1,
+        "name": "_implicit_dw"
+      },
+      "ttgir_layouts": [
+        "#blocked = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 32], warpsPerCTA = [2, 2], order = [1, 0]}>",
+        "#blocked1 = #ttg.blocked<{sizePerThread = [8, 1], threadsPerWarp = [16, 2], warpsPerCTA = [1, 4], order = [0, 1]}>",
+        "#blocked2 = #ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>",
+        "#blocked3 = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 32], warpsPerCTA = [1, 4], order = [0, 1]}>",
+        "#mma = #ttg.nvidia_mma<{versionMajor = 2, versionMinor = 0, warpsPerCTA = [2, 2], instrShape = [16, 8]}>",
+        "#shared = #ttg.swizzled_shared<{vec = 1, perPhase = 1, maxPhase = 1, order = [0, 1]}>",
+        "#shared1 = #ttg.swizzled_shared<{vec = 8, perPhase = 1, maxPhase = 8, order = [0, 1]}>",
+        "#shared2 = #ttg.swizzled_shared<{vec = 8, perPhase = 1, maxPhase = 8, order = [1, 0]}>"
+      ],
+      "ptx_counts": {
+        "sin.approx": 0,
+        "cos.approx": 0,
+        "mma.sync": 32,
+        "ld.local": 48,
+        "st.local": 32,
+        "0f3F22F983": 16
+      },
+      "local_depot_bytes": [
+        28
+      ],
+      "cache": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/output/triton-cache/NGCZYULKNUG6KX5EZMD2ZPDHQFFZC67YBXPLJA2RJSLVTU6OPSMQ"
+    },
+    "_embedding_dx_params": {
+      "gpu_ms_samples": [
+        13.488524,
+        13.506442999999999,
+        13.502155
+      ],
+      "gpu_ms_mean": 13.499040666666666,
+      "launch": {
+        "External id": 1877,
+        "queued": 0,
+        "device": 0,
+        "context": 1,
+        "stream": 7,
+        "correlation": 13048,
+        "registers per thread": 71,
+        "shared memory": 12288,
+        "blocks per SM": 1632,
+        "warps per SM": 6528,
+        "grid": [
+          612,
+          8,
+          16
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "est. achieved occupancy %": 58,
+        "occupancy": {
+          "activeBlocksPerMultiprocessor": 7,
+          "limitingFactors": "REGS|SMEM",
+          "blockLimitRegs": 7,
+          "blockLimitSharedMem": 7,
+          "blockLimitWarps": 12,
+          "blockLimitBlocks": 16,
+          "blockLimitBarriers": 2147483647,
+          "allocatedRegistersPerBlock": 9216,
+          "allocatedSharedMemPerBlock": 13312
+        },
+        "graph id": 0,
+        "graph node id": 0,
+        "channel": 0,
+        "channel_type": 1
+      },
+      "compiler_metadata": {
+        "hash": "952239db0917cac4c96fce45449f9f65058e33aa14d9774712eccdd98851d0bf",
+        "target": {
+          "backend": "cuda",
+          "arch": 86,
+          "warp_size": 32
+        },
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2,
+        "warp_size": 32,
+        "maxnreg": null,
+        "ptx_version": null,
+        "ptx_options": null,
+        "ir_override": null,
+        "enable_fp_fusion": false,
+        "enable_reflect_ftz": true,
+        "launch_cooperative_grid": false,
+        "launch_pdl": false,
+        "supported_fp8_dtypes": [
+          "fp8e4b15",
+          "fp8e5"
+        ],
+        "deprecated_fp8_dot_operand_dtypes": [],
+        "default_dot_input_precision": "tf32",
+        "allowed_dot_input_precisions": [
+          "tf32",
+          "tf32x3",
+          "ieee",
+          "bf16x3",
+          "bf16x6"
+        ],
+        "max_num_imprecise_acc_default": 0,
+        "extern_libs": [
+          [
+            "libdevice",
+            "/home/skobeleviv/tabpack-envs/torch214/lib/python3.11/site-packages/triton/backends/nvidia/lib/libdevice.10.bc"
+          ]
+        ],
+        "debug": false,
+        "backend_name": "cuda",
+        "sanitize_overflow": true,
+        "arch": "sm86",
+        "instrumentation_mode": "",
+        "triton_version": "3.8.0",
+        "tensordesc_meta": [],
+        "shared": 12288,
+        "tmem_size": 0,
+        "global_scratch_size": 0,
+        "global_scratch_align": 1,
+        "profile_scratch_size": 0,
+        "profile_scratch_align": 1,
+        "name": "_embedding_dx_params"
+      },
+      "ttgir_layouts": [
+        "#blocked = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 32], warpsPerCTA = [4, 1], order = [1, 0]}>",
+        "#blocked1 = #ttg.blocked<{sizePerThread = [1, 8], threadsPerWarp = [4, 8], warpsPerCTA = [4, 1], order = [1, 0]}>",
+        "#blocked2 = #ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>",
+        "#mma = #ttg.nvidia_mma<{versionMajor = 2, versionMinor = 0, warpsPerCTA = [2, 2], instrShape = [16, 8]}>",
+        "#shared = #ttg.swizzled_shared<{vec = 8, perPhase = 1, maxPhase = 4, order = [1, 0]}>",
+        "#shared1 = #ttg.swizzled_shared<{vec = 8, perPhase = 1, maxPhase = 8, order = [1, 0]}>"
+      ],
+      "ptx_counts": {
+        "sin.approx": 0,
+        "cos.approx": 0,
+        "mma.sync": 8,
+        "ld.local": 48,
+        "st.local": 32,
+        "0f3F22F983": 8
+      },
+      "local_depot_bytes": [
+        28
+      ],
+      "cache": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/output/triton-cache/SURDTWYJC7FMJSLPZZCUJH47MUCY4M5KCTMXORYS5TG5TCCR2C7Q"
+    }
+  },
+  "logical_counts_not_hardware_counters": {
+    "sampled_dimensions": [
+      4,
+      8,
+      16,
+      32,
+      4,
+      16,
+      4,
+      16,
+      32,
+      32,
+      16,
+      32,
+      4,
+      4,
+      4,
+      4
+    ],
+    "sampled_widths": [
+      384,
+      512,
+      512,
+      64,
+      256,
+      256,
+      128,
+      256,
+      384,
+      512,
+      512,
+      384,
+      128,
+      384,
+      512,
+      256
+    ],
+    "useful_unique_cos": 33214464,
+    "wide_forward_logical_cos_slots": 82182144,
+    "narrow_forward_logical_cos_slots": 329252864,
+    "dw_logical_cos_slots": 329252864,
+    "dx_cos_slots": 80216064,
+    "dx_sin_slots": 80216064,
+    "dx_ctas": 78336,
+    "dx_logical_dy_load_bytes": 2566914048,
+    "dx_logical_weight_load_bytes": 5133828096,
+    "dw_active_n128_tiles": 43,
+    "dw_padded_n128_tiles": 64
+  },
+  "interpretation": {
+    "forward_lane_mapping": "Actual blocked layout [threadsPerWarp 1,32] spans embedding channels. Emax32 means lanes share one feature X value per row. A same-address warp load is broadcast/coalesced, not 32 unrelated DRAM transactions; TTGIR nevertheless stages replicated X values.",
+    "weight_coalescing": "Forward W loader has threadsPerWarp[32,1]: adjacent lanes follow contiguous K within a weight row. dX W similarly follows E32. K20061 causes row-start misalignment, not a fully strided warp.",
+    "occupancy": "Forward trace occupancy0% is an invalid static-SMEM estimate: kernel executed. regs255 and shared86528 support one resident 256-thread CTA per SM; grid64 CTAs limits waves on48SM.",
+    "trig_reduction": "No sin.approx/cos.approx PTX: libdevice range reduction and polynomial implementation. dX has8 scalar argument-reduction multiply sites, not16: normal sin/cos reduction already shares common subexpressions. Separate trig warps can add exchange and lose this sharing.",
+    "local_memory": "The 28-byte local depot and local loads/stores are visible in libdevice huge-argument reduction slow paths. This alone does not establish register spilling or runtime local-memory traffic.",
+    "counts": "Logical source-level slots and loads; L1/L2/broadcast/compiler elimination may reduce actual transactions. No Nsight counters were probed."
+  },
+  "candidates": [
+    "Tune moderate N/M tiles to reduce255regs and86KBshared; e.g BM32 BN256 BK32 stages1, then compare occupancy and latency.",
+    "Split numerical prefix19584 from477 categorical columns; avoid trig on category-only tiles, and load distinct X features before broadcast across channels.",
+    "Group models by actual embedding dimension with virtual active K mapping to padded W; skip masked embedding channels inside fused dot without changing parameter storage or Muon normalization.",
+    "Batch2/4 adjacent features per dX CTA (BE64/128) and testBM32/64; reuse DY and reduce CTA granularity. Preserve per-feature reduction.",
+    "Evaluate FP32 phase followed by guarded split-constant range reduction and SFU sin/cos; fallback to libdevice for large/nonfinite phase. Validate errors on actual phase distribution and stress."
+  ],
+  "sources": [
+    "https://docs.nvidia.com/cuda/archive/13.4.2/cuda-c-best-practices-guide/index.html",
+    "https://docs.nvidia.com/cuda/archive/12.9.1/parallel-thread-execution/index.html",
+    "https://docs.nvidia.com/cuda/archive/13.3.1/libdevice-users-guide/__nv_sincosf.html"
+  ]
+}

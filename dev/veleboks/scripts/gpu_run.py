@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -38,6 +39,11 @@ def main():
         '--remote-root', default='tabpack-runs', help='Relative path under remote HOME'
     )
     parser.add_argument('--remote-python', default='~/tabpack/.venv/bin/python')
+    parser.add_argument(
+        '--detached',
+        action='store_true',
+        help='Keep remote job alive across SSH disconnects and poll completion',
+    )
     parser.add_argument(
         'command', nargs=argparse.REMAINDER, help='Python script/arguments after --'
     )
@@ -66,11 +72,7 @@ def main():
     os.chdir(root)
     # The local snapshot launcher also runs under macOS system Python 3.9.
     now = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017
-    run_id = (
-        now.strftime('%Y%m%dT%H%M%SZ')
-        + '-'
-        + uuid.uuid4().hex[:8]
-    )
+    run_id = now.strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     local_dir = root / 'dev' / 'veleboks' / 'artifacts' / 'runs' / run_id
     local_dir.mkdir(parents=True, exist_ok=False)
     remote_dir = args.remote_root.rstrip('/') + '/' + run_id
@@ -181,23 +183,91 @@ def main():
             stderr=subprocess.STDOUT,
         )
         (local_dir / 'environment.txt').write_bytes(env.stdout)
-        with (local_dir / 'run.log').open('wb') as log:
-            proc = subprocess.Popen(
-                ['ssh', args.host, shell],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+        if args.detached:
+            exit_path = shlex.quote(remote_dir + '/output/remote-exit-code.txt')
+            log_path = shlex.quote(remote_dir + '/output/remote.log')
+            runner = (
+                '(' + shell + '); result=$?; printf \'%s\\n\' "$result" > ' + exit_path
             )
-            try:
-                for line in proc.stdout:
-                    log.write(line)
-                    log.flush()
-                    sys.stdout.buffer.write(line)
-                    sys.stdout.buffer.flush()
-                code = proc.wait()
-            except KeyboardInterrupt:
-                proc.terminate()
-                proc.wait()
-                code = 130
+            launch = (
+                'nohup sh -c '
+                + shlex.quote(runner)
+                + ' > '
+                + log_path
+                + ' 2>&1 < /dev/null & echo $!'
+            )
+            started = subprocess.run(
+                ['ssh', args.host, launch], check=False, capture_output=True
+            )
+            # A dropped launch connection may still have submitted the unique run.
+            # Never resubmit it blindly; status polling below reconnects instead.
+            (local_dir / 'launch.txt').write_bytes(started.stdout + started.stderr)
+            offset = 0
+            misses = 0
+            with (local_dir / 'run.log').open('wb') as log:
+                while True:
+                    status = subprocess.run(
+                        [
+                            'ssh',
+                            '-o',
+                            'ConnectTimeout=12',
+                            args.host,
+                            'if test -f '
+                            + exit_path
+                            + '; then cat '
+                            + exit_path
+                            + '; else echo RUNNING; fi',
+                        ],
+                        check=False,
+                        capture_output=True,
+                    )
+                    chunk = subprocess.run(
+                        [
+                            'ssh',
+                            '-o',
+                            'ConnectTimeout=12',
+                            args.host,
+                            'tail -c +' + str(offset + 1) + ' ' + log_path,
+                        ],
+                        check=False,
+                        capture_output=True,
+                    )
+                    if chunk.returncode == 0:
+                        offset += len(chunk.stdout)
+                        log.write(chunk.stdout)
+                        log.flush()
+                        sys.stdout.buffer.write(chunk.stdout)
+                        sys.stdout.buffer.flush()
+                        misses = 0
+                    else:
+                        misses += 1
+                    if status.returncode == 0 and status.stdout.strip().isdigit():
+                        code = int(status.stdout.strip())
+                        break
+                    if misses >= 36:
+                        raise RuntimeError(
+                            'Cannot reconnect to detached run; '
+                            'keep remote lease and inspect ' + remote_dir
+                        )
+                    time.sleep(5)
+        else:
+            with (local_dir / 'run.log').open('wb') as log:
+                proc = subprocess.Popen(
+                    ['ssh', args.host, shell],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                )
+                try:
+                    for line in proc.stdout:
+                        log.write(line)
+                        log.flush()
+                        sys.stdout.buffer.write(line)
+                        sys.stdout.buffer.flush()
+                    code = proc.wait()
+                except KeyboardInterrupt:
+                    proc.terminate()
+                    proc.wait()
+                    code = 130
         # Preserve output even if the experiment fails.
         copy = subprocess.run(
             [

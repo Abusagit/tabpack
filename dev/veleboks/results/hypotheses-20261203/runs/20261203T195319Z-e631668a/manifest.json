@@ -1,0 +1,378 @@
+{
+  "run_id": "20261203T195319Z-e631668a",
+  "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings",
+  "commit": "9e88871ffc7a44a21e0c00c936c47d963771d52a",
+  "branch": "experiment/h2-h6-embeddings",
+  "host": "ysda_imladris",
+  "gpu": "2",
+  "remote_python": "~/tabpack-envs/torch214/bin/python",
+  "python_arguments": [
+    "dev/veleboks/scripts/gpu_queue_worker.py",
+    "--gpu-uuid",
+    "GPU-fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+    "--",
+    "dev/veleboks/scripts/hypothesis_suite.py",
+    "--case",
+    "h2",
+    "--module",
+    "dev.veleboks.hypotheses.embeddings"
+  ],
+  "remote_dir": "tabpack-runs/20261203T195319Z-e631668a",
+  "files": [
+    {
+      "path": ".dockerignore",
+      "sha256": "024b43c9f54335ac7b18cb80756fea9a2e2dbda99e345e324fe303dbe18ef45f",
+      "bytes": 78
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "438ff5026250c0e1531500365779a7f1da547e29497210002aeb6b4e90c40418",
+      "bytes": 4761
+    },
+    {
+      "path": ".python-version",
+      "sha256": "994bd8b49c741ad0971f8134ae4199fb91148e6b591623f51302165e390cf4e0",
+      "bytes": 8
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "fb48688a647cfb182e636e58a5210d762d90bad27bede54e93aca82ad022d110",
+      "bytes": 11340
+    },
+    {
+      "path": "Makefile",
+      "sha256": "8a7d9fd24a2f755028698e9a1bfecb90687181981c2289aaa0621f19aeff54f8",
+      "bytes": 397
+    },
+    {
+      "path": "README.md",
+      "sha256": "4536c25ef751ba1b86cd97afc773b09d4fe43dae2ed442e9f2f96cbc8e7e1c35",
+      "bytes": 6976
+    },
+    {
+      "path": "assets/tabpack-overview.png",
+      "sha256": "1f06f625699c0cf3b0430aa21237bde6e4586051cc8b3274020b69564f37b11e",
+      "bytes": 496905
+    },
+    {
+      "path": "common/README.md",
+      "sha256": "326a62e05de49d81d1d87291e82414583901fd1500c967c7e93637b6bd24b633",
+      "bytes": 22031
+    },
+    {
+      "path": "common/__init__.py",
+      "sha256": "383c24aae559a75e02deb5ef60cf77dfcf1724775509dfae873a74442f0faf73",
+      "bytes": 85
+    },
+    {
+      "path": "common/configs/california.json",
+      "sha256": "836f0dd1f4e8e827cdfc6fb35485c312cbe532760f17b9fadf353440b31fa5aa",
+      "bytes": 637
+    },
+    {
+      "path": "common/configs/california_diverse_768.json",
+      "sha256": "11127f898ba1cd871f25b9dc2b8808f9c239690f83f22ae1c31a2bf31b4bc25c",
+      "bytes": 741
+    },
+    {
+      "path": "common/configs/california_diverse_compile.json",
+      "sha256": "3f683415968eccbd20973c07025773b2a36167fe0ea60ed86f89b77eec1419e7",
+      "bytes": 784
+    },
+    {
+      "path": "common/configs/california_paper_uniform384.json",
+      "sha256": "544467824de9b1e0bdc8653540a8725f5dd758a0b1f186ec39575f8be2c33f6d",
+      "bytes": 714
+    },
+    {
+      "path": "common/configs/california_paper_uniform384_compile.json",
+      "sha256": "598d847fd567cb38df920280121651da0e4de5b12965b1973ba771505151513b",
+      "bytes": 755
+    },
+    {
+      "path": "common/configs/homecredit.json",
+      "sha256": "86dd684ae7fc7f68bf48688ce7b788fa0859898493cf57fa1a2181f67abeec7a",
+      "bytes": 515
+    },
+    {
+      "path": "common/configs/maps_routing.json",
+      "sha256": "4de3da0ce742cc7cbf84f62e1a8a63a97a1040adb36e11d3e047e31dfcda2e93",
+      "bytes": 511
+    },
+    {
+      "path": "common/configs/maps_routing_1024.json",
+      "sha256": "a336dcb1bfa7ffe5cd3af52a9668c1bdc2777d108a13272fd7ed65f053b130e7",
+      "bytes": 526
+    },
+    {
+      "path": "common/configs/maps_routing_small.json",
+      "sha256": "e11ece1b726df8622345bc63988340611696a52e819a15cc01a04597ed4c68f8",
+      "bytes": 680
+    },
+    {
+      "path": "common/configs/synthetic_hetero_1024.json",
+      "sha256": "84023ba3761df070f42eacd055ba6c10b6985a42620d88448174205d5b7451c9",
+      "bytes": 656
+    },
+    {
+      "path": "common/configs/synthetic_small.json",
+      "sha256": "0c5467767ea90cc78bedc88f68b5926ee8813b2770b8679faf071c1ec90d31cf",
+      "bytes": 623
+    },
+    {
+      "path": "common/data.py",
+      "sha256": "845f681dcfc804406dec38cd62d8fa64dbbaa8b9652cbb69f65ea06fcd4cde28",
+      "bytes": 13552
+    },
+    {
+      "path": "common/profiling.py",
+      "sha256": "a98a77bcc339631542a20cf8e9bcfb9a15bbde14de7eaa10a541704d8b7a46ae",
+      "bytes": 13895
+    },
+    {
+      "path": "common/run.py",
+      "sha256": "96c09d718e239a3750dff6d793f9c056d772cf41df6608453f6524bad67388b6",
+      "bytes": 18200
+    },
+    {
+      "path": "common/tests/test_common.py",
+      "sha256": "c5425ed5d68658500b9d8a0e481b985d346a50cd25778105477ba4c000b123a4",
+      "bytes": 19065
+    },
+    {
+      "path": "dev/veleboks/.gitignore",
+      "sha256": "8c10a35dba8bcc62593d4d1ffc25a8c19e842431274267bc4e3c682b4e3e6b5a",
+      "bytes": 308
+    },
+    {
+      "path": "dev/veleboks/AGENTS.md",
+      "sha256": "6562dd5eecee391978ed101ac77e155bc642876f2b7e9318387462f563436b94",
+      "bytes": 2622
+    },
+    {
+      "path": "dev/veleboks/configs/california-diverse-embeddings.json",
+      "sha256": "5d6796a234184a25f709f46478c21bd945faed083352c56af9c56cdd51ad1153",
+      "bytes": 771
+    },
+    {
+      "path": "dev/veleboks/configs/homecredit-default-diverse-embeddings-grouped.json",
+      "sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "bytes": 825
+    },
+    {
+      "path": "dev/veleboks/configs/homecredit-default-diverse-embeddings.json",
+      "sha256": "8d54e54d3e26709475ea8d76e09256635c252c848a242578900a85763af22332",
+      "bytes": 756
+    },
+    {
+      "path": "dev/veleboks/configs/maps-routing-diverse-embeddings.json",
+      "sha256": "4479064f89e2a6fdc87091b9dc132582bd4129c40038c6c950cc1ec44f973765",
+      "bytes": 744
+    },
+    {
+      "path": "dev/veleboks/environments/torch212-requirements.txt",
+      "sha256": "c70c61a2f47e8e7c454045dbbb4ad423780f68c400e3c797735989795f23d873",
+      "bytes": 798
+    },
+    {
+      "path": "dev/veleboks/environments/torch214-requirements.txt",
+      "sha256": "e3709f3b286b2cb28341d88b478b635545b8bb1ba4094ad6a668ea2a0d66a1fe",
+      "bytes": 1508
+    },
+    {
+      "path": "dev/veleboks/hypotheses/embeddings.py",
+      "sha256": "20f91726e85af5fdba6dca6323490b5367aeb6925f33ceaa646f078052b53295",
+      "bytes": 2914
+    },
+    {
+      "path": "dev/veleboks/results/common-reproduction.json",
+      "sha256": "5d13f75e2f4254de632da839d9b9180eb874348e1831186903fa05669f139bae",
+      "bytes": 10807
+    },
+    {
+      "path": "dev/veleboks/results/muon-first-linear/current-speedups.json",
+      "sha256": "223364954f1096c2318a1f254f7212465c1def4ee7994badbf4b6bef4b9cfa1f",
+      "bytes": 12503
+    },
+    {
+      "path": "dev/veleboks/results/tabred-torch214-a4000/summary.json",
+      "sha256": "d76995dc00d0c6006c4732b00a93832b1bf91e7cd67becb5ed540824133a9653",
+      "bytes": 4961
+    },
+    {
+      "path": "dev/veleboks/scripts/benchmark_common.py",
+      "sha256": "6ccf6b6e683df84676dac4a6a57ddfb545099b0071ca9db2f59c762e792c6b1a",
+      "bytes": 7571
+    },
+    {
+      "path": "dev/veleboks/scripts/check_embedding_hypotheses.py",
+      "sha256": "41df366ea9e0ea6db66f71f0b6ffb69f9a78a659c8c1d6445c6c6b4ef1bbe3b1",
+      "bytes": 4280
+    },
+    {
+      "path": "dev/veleboks/scripts/check_muon_review.py",
+      "sha256": "9bafe30fba91d8cf572850a68243001000c23fd3db52bbebd113b5a02516ce41",
+      "bytes": 2841
+    },
+    {
+      "path": "dev/veleboks/scripts/check_rectangular_muon.py",
+      "sha256": "08958d6f39e023cecfe14a7681354684fd770943dc8c957b57b7d4a73b6f27c7",
+      "bytes": 8040
+    },
+    {
+      "path": "dev/veleboks/scripts/gpu_queue_worker.py",
+      "sha256": "6fb3115c98d8ae60126b4be7ae5ae12cef00be9e69e4c5f5965865ae5d0ba3c6",
+      "bytes": 2739
+    },
+    {
+      "path": "dev/veleboks/scripts/gpu_run.py",
+      "sha256": "ccfdcb2ca09f5e5756aa6e810660a83814a7f86bd24732900779b07810b0aecf",
+      "bytes": 8131
+    },
+    {
+      "path": "dev/veleboks/scripts/hypothesis_entry.py",
+      "sha256": "faf301c0998e34a6195e383cb3c835665b467827ac0e2c8600b426af58270a53",
+      "bytes": 2086
+    },
+    {
+      "path": "dev/veleboks/scripts/hypothesis_suite.py",
+      "sha256": "20efa433f24ecc69e8b060c9cd4b314d898082555ca89caa495ce01972301f4e",
+      "bytes": 5135
+    },
+    {
+      "path": "docker/Dockerfile",
+      "sha256": "86d0b68e28b9a5fe939b60c43bbb64039f6b1b3f4b7007933c30c558363bd17c",
+      "bytes": 3430
+    },
+    {
+      "path": "docker/build.sh",
+      "sha256": "3d869bc91ef8369ab7da5ef19bf11894eb3b45257f92380d68a0445940a2b295",
+      "bytes": 1138
+    },
+    {
+      "path": "docker/entrypoint.sh",
+      "sha256": "08874c8a43e67a9351b9ef6fbb1942f91065e9ab3bb89d8f0d095382084dc7ed",
+      "bytes": 414
+    },
+    {
+      "path": "docker/requirements-dev.txt",
+      "sha256": "29f11e61ffa3b636e24d84dc86a6af53cf20334ea4f4d31fe4b7c035f97a3817",
+      "bytes": 353
+    },
+    {
+      "path": "docker/requirements.txt",
+      "sha256": "8077f38190b99d2c304d1df56b18209ccfb11f8b6991cc7e227870ad1da886f3",
+      "bytes": 280
+    },
+    {
+      "path": "docker/run.sh",
+      "sha256": "9fa959a562b2351d74f5fc54cb6867863c911d5898440724ca229bb4ba789416",
+      "bytes": 1600
+    },
+    {
+      "path": "examples/tabpack.py",
+      "sha256": "4786925656f6eeb98ed6beaa992088378b267f88687bd860d31958bb0354eb83",
+      "bytes": 24940
+    },
+    {
+      "path": "examples/tabpack_sklearn.ipynb",
+      "sha256": "910258ae2efcb2de304d67b0c32852f4a9fddcab505441aad466a256cea2acbb",
+      "bytes": 31045
+    },
+    {
+      "path": "prek.toml",
+      "sha256": "e9a37b70782338edfc85c5a1f94b80def87882b697f61281b86d98375b74637b",
+      "bytes": 2379
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "75d57dc9a1af4258ee9031a22d14a68ead44c7adb701ac278f2d5793514491e7",
+      "bytes": 1981
+    },
+    {
+      "path": "src/tabpackage/__init__.py",
+      "sha256": "78fc739fe0fc38c553238bd2cf0b71bca3813c9d8f429d5c06b6619e3437b48d",
+      "bytes": 591
+    },
+    {
+      "path": "src/tabpackage/_instrument.py",
+      "sha256": "bff738d3c783fc36252feb171bb4e3fec524e3446666f4ceba4229e835030b15",
+      "bytes": 1502
+    },
+    {
+      "path": "src/tabpackage/_muon_grouped.py",
+      "sha256": "dcdcedf4234ecb68c39efb4dde3e8137e7cc23ce0119c379f5a3eedc6d77e564",
+      "bytes": 4471
+    },
+    {
+      "path": "src/tabpackage/_training.py",
+      "sha256": "c07b0140ffd84c61a193d617b28983d4df8a73ca8055d8ec5b67caba8105ede1",
+      "bytes": 130538
+    },
+    {
+      "path": "src/tabpackage/csrc/muon_grouped.cpp",
+      "sha256": "6f2cd35fc588cf6789d303ec76abec3de06ef37d3f6096694ca81c69e9a66c96",
+      "bytes": 10992
+    },
+    {
+      "path": "src/tabpackage/ensemble.py",
+      "sha256": "bdf895a0a124612febf000c93e919428a5560db971634393bf427600e2042134",
+      "bytes": 10743
+    },
+    {
+      "path": "src/tabpackage/metrics.py",
+      "sha256": "666b47b78860d0fde739279a12d511fe22e7710cc340195b658a31da6c0ce51d",
+      "bytes": 10235
+    },
+    {
+      "path": "src/tabpackage/nn.py",
+      "sha256": "a3ecbf400066b3dc381b4635bdcea7ec9a2c647cd8859be95ec6d2ca85a345e5",
+      "bytes": 78937
+    },
+    {
+      "path": "src/tabpackage/optim.py",
+      "sha256": "de8cd0af4e1ffa853f5ee9e72149aacef0352008411b91c099b7edde9f1cb45e",
+      "bytes": 40826
+    },
+    {
+      "path": "src/tabpackage/sklearn/__init__.py",
+      "sha256": "59262bf71c2f3c84a45d10febfdb6b4af0bd74fc734783d01d2f6318a1f196c1",
+      "bytes": 467
+    },
+    {
+      "path": "src/tabpackage/sklearn/_config.py",
+      "sha256": "64e445118de08777175d42011d7c80b6c61e537ff717bb1e530a3a1c12faeeca",
+      "bytes": 18974
+    },
+    {
+      "path": "src/tabpackage/sklearn/_data.py",
+      "sha256": "6b47fedf4e34ca5c16801a7a5b7b77d56a42e86d16a36b8553d1ce6bcd4eead2",
+      "bytes": 11173
+    },
+    {
+      "path": "src/tabpackage/sklearn/_estimators.py",
+      "sha256": "b707ad2545817ab9aa2b7f411cfe775856a58055c80d807b940316721888de0b",
+      "bytes": 47732
+    },
+    {
+      "path": "src/tabpackage/utils/__init__.py",
+      "sha256": "a36ace9d79adc5f518541295e8d043ceb30a663a667a6c6b25fb670766dc74c5",
+      "bytes": 33
+    },
+    {
+      "path": "src/tabpackage/utils/torch.py",
+      "sha256": "e6f893902ccde15e2878ae4aabc2d59d5a85f5aad91597c8fb5aba45215fb83b",
+      "bytes": 5526
+    },
+    {
+      "path": "tests/test_muon_review.py",
+      "sha256": "fb69c854652392d4b527cbda1f2ef05764e8b41592ffb1c4cb7823a145ad6681",
+      "bytes": 4992
+    },
+    {
+      "path": "uv.lock",
+      "sha256": "24f1de3bde4c47794098e93651bb3b885fa9314b4573987944c36017214ec131",
+      "bytes": 401148
+    }
+  ]
+}

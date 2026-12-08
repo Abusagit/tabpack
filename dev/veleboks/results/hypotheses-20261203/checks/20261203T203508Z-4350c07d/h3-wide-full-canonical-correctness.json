@@ -1,0 +1,264 @@
+{
+  "torch": "2.14.0+cu126",
+  "gpu": "NVIDIA RTX A4000",
+  "canonical_setup": "common.run.setup_torch({})",
+  "flags": {
+    "allow_tf32": false,
+    "allow_bf16_reduced_precision_reduction": false
+  },
+  "cases": [
+    {
+      "shape": [
+        2,
+        19,
+        7,
+        8,
+        32,
+        5
+      ],
+      "shared": false,
+      "forward": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 7.339309604503796e-08,
+          "max_abs": 1.9073486328125e-06,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 9.818465684929834e-08,
+          "max_abs": 1.9073486328125e-06,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 7.168117122091644e-08,
+          "max_abs": 1.9073486328125e-06,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 8.791781880290728e-08,
+          "max_abs": 2.384185791015625e-07,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 7.413307301362693e-09,
+          "max_abs": 5.960464477539063e-08,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    },
+    {
+      "shape": [
+        2,
+        31,
+        11,
+        4,
+        48,
+        0
+      ],
+      "shared": true,
+      "forward": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 3.6588428287132047e-08,
+          "max_abs": 9.5367431640625e-07,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 6.83002880919048e-08,
+          "max_abs": 2.384185791015625e-06,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 8.271197060594204e-08,
+          "max_abs": 2.86102294921875e-06,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 9.585027527236889e-08,
+          "max_abs": 4.76837158203125e-07,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    },
+    {
+      "shape": [
+        2,
+        16,
+        612,
+        32,
+        512,
+        477
+      ],
+      "shared": false,
+      "forward": {
+        "relative_l2": 7.384145283140242e-05,
+        "max_abs": 0.0625,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 8.61900986137698e-08,
+          "max_abs": 6.103515625e-05,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 7.928194634132524e-08,
+          "max_abs": 2.288818359375e-05,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 7.925958556143087e-08,
+          "max_abs": 1.9073486328125e-05,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 7.477444796677446e-08,
+          "max_abs": 1.9073486328125e-06,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 3.3202071647586706e-10,
+          "max_abs": 2.384185791015625e-07,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    }
+  ],
+  "model": {
+    "steps": [
+      {
+        "step": 0,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 1.542462655379495e-07
+      },
+      {
+        "step": 1,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 1.301627747807288e-07
+      },
+      {
+        "step": 2,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 1.1543285438619932e-07
+      }
+    ],
+    "parameters": {
+      "num_module.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "num_module.bias": {
+        "relative_l2": 7.24236457472216e-08,
+        "max_abs": 8.149072527885437e-10,
+        "finite": true
+      },
+      "num_module.elementwise_affine_weight": {
+        "relative_l2": 2.762849282689217e-09,
+        "max_abs": 7.450580596923828e-09,
+        "finite": true
+      },
+      "num_module.elementwise_affine_bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.0.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.0.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.1.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.1.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.2.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.2.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "output.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "output.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      }
+    }
+  },
+  "stage": "wide_full"
+}

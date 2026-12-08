@@ -1,0 +1,123 @@
+{
+  "case": "h1",
+  "module": "dev.veleboks.hypotheses.h1_preflight",
+  "run_id": "20261203T194442Z-902b1887",
+  "recovered_after_ssh_disconnect": true,
+  "environment": {
+    "python": "3.11.17",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+    "host": "imladris"
+  },
+  "config": {
+    "name": "homecredit-default-diverse-embeddings-grouped",
+    "seed": 0,
+    "n_models": 16,
+    "max_ensemble_size": 32,
+    "widths": [
+      64,
+      128,
+      256,
+      384,
+      512
+    ],
+    "depth_min": 1,
+    "depth_max": 4,
+    "dropout_max": 0.5,
+    "adamw_lr": [
+      0.0001,
+      0.005
+    ],
+    "muon_lr": [
+      0.001,
+      0.1
+    ],
+    "weight_decay": [
+      0.001,
+      1.0
+    ],
+    "batch_size": 256,
+    "max_epochs": null,
+    "inference_batch_size": 256,
+    "model_patience": 16,
+    "ensemble_patience": 32,
+    "profile_epoch": 3,
+    "dataset": "homecredit-default",
+    "embedding_dims": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "init_scale": [
+      0.001,
+      20.0
+    ],
+    "autocast": "bfloat16",
+    "use_paper_cache": false,
+    "use_cublas_muon": true,
+    "muon_skip_zero_updates": false,
+    "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+  },
+  "protocol": {
+    "order": [
+      "baseline",
+      "h1",
+      "h1",
+      "baseline"
+    ],
+    "wait": 20,
+    "warmup": 3,
+    "active": 40,
+    "epoch": 1,
+    "training": "unmodified common.run",
+    "primary": "synchronized active-window wall ms/step"
+  },
+  "checks": {
+    "all_four_reports_complete": true,
+    "no_foreign_gpu_activity": true,
+    "config_environment_data_architecture_identical": true,
+    "no_recovered_oom": true
+  },
+  "baseline": {
+    "wall_ms": 117.38397729350254,
+    "phase_sum_ms": 117.36005562023203,
+    "peak_mib": 5435.052734375,
+    "wall_windows_ms": [
+      117.21508116461337,
+      117.55287342239171
+    ],
+    "phases_ms": {
+      "gather": 0.09135560067370535,
+      "forward": 17.46748173236847,
+      "loss": 0.018368400284089148,
+      "backward": 35.65268611907959,
+      "optimizer": 64.12819256782532,
+      "zero_grad": 0.0019712000008439644
+    }
+  },
+  "candidate": {
+    "wall_ms": 113.91151731368154,
+    "phase_sum_ms": 113.89197167538077,
+    "peak_mib": 5463.28662109375,
+    "wall_windows_ms": [
+      113.78604948986322,
+      114.03698513749987
+    ],
+    "phases_ms": {
+      "gather": 0.09139280058443547,
+      "forward": 17.46119668483734,
+      "loss": 0.01863880013115704,
+      "backward": 35.655719423294066,
+      "optimizer": 60.66292476654053,
+      "zero_grad": 0.002099199993244838
+    }
+  },
+  "wall_reduction_percent": 2.958206102642602,
+  "forward_reduction_percent": 0.03598141751299799,
+  "optimizer_reduction_percent": 5.403657365860958
+}

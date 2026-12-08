@@ -1,0 +1,402 @@
+{
+  "name": "homecredit-default-diverse-embeddings-grouped",
+  "mode": "train",
+  "variant": "native",
+  "profile": "timing",
+  "environment": {
+    "python": "3.11.17",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+    "host": "imladris"
+  },
+  "pid": 1404324,
+  "upstream_common_commit": "dfe0b0852f8ce9a65782267ae13653262c8f2430",
+  "config": {
+    "name": "homecredit-default-diverse-embeddings-grouped",
+    "seed": 0,
+    "n_models": 16,
+    "max_ensemble_size": 32,
+    "widths": [
+      64,
+      128,
+      256,
+      384,
+      512
+    ],
+    "depth_min": 1,
+    "depth_max": 4,
+    "dropout_max": 0.5,
+    "adamw_lr": [
+      0.0001,
+      0.005
+    ],
+    "muon_lr": [
+      0.001,
+      0.1
+    ],
+    "weight_decay": [
+      0.001,
+      1.0
+    ],
+    "batch_size": 256,
+    "max_epochs": null,
+    "inference_batch_size": 256,
+    "model_patience": 16,
+    "ensemble_patience": 32,
+    "profile_epoch": 3,
+    "dataset": "homecredit-default",
+    "embedding_dims": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "init_scale": [
+      0.001,
+      20.0
+    ],
+    "autocast": "bfloat16",
+    "use_paper_cache": false,
+    "use_cublas_muon": true,
+    "muon_skip_zero_updates": false,
+    "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+  },
+  "sampled_hyperparameters": [
+    {
+      "model": {
+        "d_block": 384,
+        "n_blocks": 4,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 0.012989986789007316
+        },
+        "dropout": 0.20246706872520714
+      },
+      "optimizer": {
+        "adamw_lr": 0.002146101668565086,
+        "muon_lr": 0.0040422712442286885,
+        "weight_decay": 0.026902389885611576
+      }
+    },
+    {
+      "model": {
+        "d_block": 512,
+        "n_blocks": 2,
+        "numerical_embeddings": {
+          "d_embedding": 8,
+          "init_scale": 0.016300203360612393
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0011235447557387621,
+        "muon_lr": 0.0031696600254424393,
+        "weight_decay": 0.5360913106213875
+      }
+    },
+    {
+      "model": {
+        "d_block": 512,
+        "n_blocks": 2,
+        "numerical_embeddings": {
+          "d_embedding": 16,
+          "init_scale": 0.0026594027153504715
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.003365885126869117,
+        "muon_lr": 0.02333285401490503,
+        "weight_decay": 0.02608724076192534
+      }
+    },
+    {
+      "model": {
+        "d_block": 64,
+        "n_blocks": 3,
+        "numerical_embeddings": {
+          "d_embedding": 32,
+          "init_scale": 0.022907172654344304
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.004387682813938646,
+        "muon_lr": 0.008995380802416632,
+        "weight_decay": 0.39439353141649997
+      }
+    },
+    {
+      "model": {
+        "d_block": 256,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 0.002518634142439314
+        },
+        "dropout": 0.3551267118187434
+      },
+      "optimizer": {
+        "adamw_lr": 0.0021566148709879027,
+        "muon_lr": 0.017804576932557097,
+        "weight_decay": 0.06850010771979473
+      }
+    },
+    {
+      "model": {
+        "d_block": 256,
+        "n_blocks": 2,
+        "numerical_embeddings": {
+          "d_embedding": 16,
+          "init_scale": 1.0626437623481977
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.00021116272473547826,
+        "muon_lr": 0.013646506337961621,
+        "weight_decay": 0.0051981377712900295
+      }
+    },
+    {
+      "model": {
+        "d_block": 128,
+        "n_blocks": 4,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 0.002218195799842521
+        },
+        "dropout": 0.4375436436680728
+      },
+      "optimizer": {
+        "adamw_lr": 0.004960481866785034,
+        "muon_lr": 0.009518610640622269,
+        "weight_decay": 0.008023066212722828
+      }
+    },
+    {
+      "model": {
+        "d_block": 256,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 16,
+          "init_scale": 3.184537808988764
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.004340430220617487,
+        "muon_lr": 0.01608315531413225,
+        "weight_decay": 0.0579230193904011
+      }
+    },
+    {
+      "model": {
+        "d_block": 384,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 32,
+          "init_scale": 0.023100852239751453
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0003113587793293829,
+        "muon_lr": 0.0023921183199885543,
+        "weight_decay": 0.0036323574928709304
+      }
+    },
+    {
+      "model": {
+        "d_block": 512,
+        "n_blocks": 3,
+        "numerical_embeddings": {
+          "d_embedding": 32,
+          "init_scale": 0.001982155518808547
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0030874971168577854,
+        "muon_lr": 0.07026871826855614,
+        "weight_decay": 0.3368066590601777
+      }
+    },
+    {
+      "model": {
+        "d_block": 512,
+        "n_blocks": 4,
+        "numerical_embeddings": {
+          "d_embedding": 16,
+          "init_scale": 0.1754829290008518
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0027749245166003985,
+        "muon_lr": 0.06167056607692357,
+        "weight_decay": 0.058803550697144664
+      }
+    },
+    {
+      "model": {
+        "d_block": 384,
+        "n_blocks": 3,
+        "numerical_embeddings": {
+          "d_embedding": 32,
+          "init_scale": 0.13149995214349652
+        },
+        "dropout": 0.0411864940983237
+      },
+      "optimizer": {
+        "adamw_lr": 0.0010992592141545225,
+        "muon_lr": 0.009394818708216866,
+        "weight_decay": 0.07770375765433568
+      }
+    },
+    {
+      "model": {
+        "d_block": 128,
+        "n_blocks": 2,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 1.400093631369299
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0015788461265690596,
+        "muon_lr": 0.00554779476173534,
+        "weight_decay": 0.003246723624469811
+      }
+    },
+    {
+      "model": {
+        "d_block": 384,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 2.3346199964203342
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.0001193579426872349,
+        "muon_lr": 0.0140518036804443,
+        "weight_decay": 0.5370912091328964
+      }
+    },
+    {
+      "model": {
+        "d_block": 512,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 0.003429542437506138
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.001071891394414049,
+        "muon_lr": 0.014187500703206004,
+        "weight_decay": 0.014915170695254705
+      }
+    },
+    {
+      "model": {
+        "d_block": 256,
+        "n_blocks": 1,
+        "numerical_embeddings": {
+          "d_embedding": 4,
+          "init_scale": 0.40206067609776663
+        },
+        "dropout": 0.0
+      },
+      "optimizer": {
+        "adamw_lr": 0.004293024019389115,
+        "muon_lr": 0.0023439259262068024,
+        "weight_decay": 0.002353344425222367
+      }
+    }
+  ],
+  "data_hashes": {
+    "train": {
+      "x_num": "11e978461c49695df4b079e68bf884a8dc5b730be110947e51a70beeb2e4e288",
+      "x_cat": "525ca3f42593efad24025e3663d6531dd9b812c62439d4e12c5bc21a92efe065",
+      "y": "1f63f69385e4da56a22d7dd9a8dc6a61d6c049f55cb75a420281930c7f2e9cd7"
+    },
+    "val": {
+      "x_num": "c657cb0c6e3c902231e03de09b9e3dde8a227dcbd6a53f977c57635e3538e2e9",
+      "x_cat": "f4d3912a5d290929beb09e2fa57f74c3f71db4e75ff41b776075931faf3604a1",
+      "y": "873e1c6f3d2367e7b5951af2bad59f690fc42a1e14f96228c17ca51231365cad"
+    },
+    "test": {
+      "x_num": "b6e9343f0cc94caa711008e39033b11f7dbc16aa710025e62cc734d1bddcf9dd",
+      "x_cat": "dc9b47ad7fe33e4c8f795323eb215985dd90f9fef39171ea0af76685958c10b6",
+      "y": "970b207f55a27d26baa661f816611da5196f55a8fa1fa70c5c7a224ad59f6d97"
+    }
+  },
+  "stopped_after_profile": true,
+  "steps_per_epoch": 1046,
+  "max_epochs": 1,
+  "train_wall_seconds": 45.38952346239239,
+  "train_peak_allocated_mib": 5148.57763671875,
+  "training_loop_seconds": null,
+  "training_loop_steps": 63,
+  "train_profile": {
+    "mode": "timing",
+    "schedule": {
+      "start_step": 0,
+      "active": 40,
+      "wait": 20,
+      "warmup": 3,
+      "repeat": 1
+    },
+    "phase_ms": {
+      "gather": {
+        "median": 0.09011200070381165,
+        "mean": 0.09152080062776805,
+        "total": 3.6608320251107216,
+        "count": 40
+      },
+      "forward": {
+        "median": 18.90713596343994,
+        "mean": 19.054054307937623,
+        "total": 762.1621723175049,
+        "count": 40
+      },
+      "loss": {
+        "median": 0.018432000651955605,
+        "mean": 0.018304000375792384,
+        "total": 0.7321600150316954,
+        "count": 40
+      },
+      "backward": {
+        "median": 32.765953063964844,
+        "mean": 32.77911043167114,
+        "total": 1311.1644172668457,
+        "count": 40
+      },
+      "optimizer": {
+        "median": 64.2769889831543,
+        "mean": 64.2456829071045,
+        "total": 2569.8273162841797,
+        "count": 40
+      },
+      "zero_grad": {
+        "median": 0.002047999994829297,
+        "mean": 0.002047999994829297,
+        "total": 0.08191999979317188,
+        "count": 40
+      }
+    },
+    "window_ms": 38346.97265625
+  },
+  "active_wall_ms_per_step": 116.20978997088969,
+  "active_peak_allocated_mib": 5148.57763671875,
+  "hypothesis": "h3_wide_full"
+}

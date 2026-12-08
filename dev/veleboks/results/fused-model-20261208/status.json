@@ -1,0 +1,85 @@
+{
+  "status": "gpu_benchmarks_blocked",
+  "reason": "No free A4000 admission window; no GPU benchmark ran",
+  "runs": [
+    "20261208T141154Z-e59b1012",
+    "20261208T141630Z-67899191"
+  ],
+  "jobs": [
+    {
+      "id": 41,
+      "label": "model-fused-three-datasets-20261208",
+      "pid": 78987,
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/worktree-check-profiling",
+      "command": "[\"dev/veleboks/scripts/benchmark_fused_model.py\"]",
+      "status": "failed",
+      "submitted": 1796739114.6403542,
+      "started": 1796739114.641122,
+      "ended": 1796739348.953784,
+      "exit_code": 143
+    },
+    {
+      "id": 42,
+      "label": "model-fused-final-three-datasets-20261208",
+      "pid": 79225,
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/worktree-check-profiling",
+      "command": "[\"dev/veleboks/scripts/benchmark_fused_model.py\"]",
+      "status": "failed",
+      "submitted": 1796739390.295873,
+      "started": 1796739390.29624,
+      "ended": 1796739579.626677,
+      "exit_code": 1
+    }
+  ],
+  "cpu_check": {
+    "device": "cpu",
+    "passed": true,
+    "records": [
+      {
+        "dimension": 32,
+        "categorical": [],
+        "output_relative_l2": 0.0,
+        "gradient_max_relative_l2": 0.0,
+        "selected_relative_l2": 0.0,
+        "dispatch": {
+          "candidate": "best_mix",
+          "fused_forward_calls": 0
+        }
+      },
+      {
+        "dimension": 32,
+        "categorical": [
+          3,
+          5
+        ],
+        "output_relative_l2": 0.0,
+        "gradient_max_relative_l2": 0.0,
+        "selected_relative_l2": 0.0,
+        "dispatch": {
+          "candidate": "best_mix",
+          "fused_forward_calls": 0
+        }
+      },
+      {
+        "dimension": 64,
+        "categorical": [],
+        "output_relative_l2": 0.0,
+        "gradient_max_relative_l2": 0.0,
+        "selected_relative_l2": 0.0,
+        "dispatch": {
+          "candidate": "best_mix",
+          "fused_forward_calls": 0
+        }
+      }
+    ]
+  },
+  "cuda_correctness": "not run in this series",
+  "benchmarks": [],
+  "sources": {
+    "common/run.py": "4c152524c7a1955ace2be78d4f9bbaf44c26ff36665301613fd731564c04a79b",
+    "dev/veleboks/hypotheses/fused_model.py": "1fe1337cab29bdcabd81d6c55d875c0e297e48ca4a1e9b9de3eae49a36c74f04",
+    "dev/veleboks/hypotheses/h3_tuned.py": "9b65010a55df4e53295dc66166624d980675bff6e15f03bf13b52a60968fc28a",
+    "dev/veleboks/scripts/check_fused_model.py": "f9ef52b38e91e79347fc48ec230bb8591f55a3196b7bc78f8dbc322c28255930",
+    "dev/veleboks/scripts/benchmark_fused_model.py": "58d1274c35440b6de0b926e73a0963fda1064ae72bb827b00fff65cf6efd1645"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "device": "cuda",
+  "matched_optimizer_steps": 32,
+  "padding_special_value_cases": 6,
+  "weight_max_abs_error": 0.0,
+  "momentum_max_abs_error": 0.0,
+  "gradient_max_abs_error": 0.0,
+  "state_pointer_stability": true,
+  "torch": "2.14.0+cu126"
+}

@@ -1,0 +1,259 @@
+{
+  "torch": "2.14.0+cu126",
+  "gpu": "NVIDIA RTX A4000",
+  "cases": [
+    {
+      "shape": [
+        2,
+        19,
+        7,
+        8,
+        32,
+        5
+      ],
+      "shared": false,
+      "forward": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    },
+    {
+      "shape": [
+        2,
+        31,
+        11,
+        4,
+        48,
+        0
+      ],
+      "shared": true,
+      "forward": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    },
+    {
+      "shape": [
+        2,
+        16,
+        612,
+        32,
+        512,
+        477
+      ],
+      "shared": false,
+      "forward": {
+        "relative_l2": 7.384145283140242e-05,
+        "max_abs": 0.0625,
+        "finite": true
+      },
+      "gradients": {
+        "0": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "2": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "3": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "4": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "5": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "6": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "7": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        }
+      }
+    }
+  ],
+  "model": {
+    "steps": [
+      {
+        "step": 0,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 0.0
+      },
+      {
+        "step": 1,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 0.0
+      },
+      {
+        "step": 2,
+        "forward": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "finite": true
+        },
+        "gradient_max_relative_l2": 0.0
+      }
+    ],
+    "parameters": {
+      "num_module.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "num_module.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "num_module.elementwise_affine_weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "num_module.elementwise_affine_bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.0.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.0.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.1.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.1.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.2.linear.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "backbone.blocks.2.linear.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "output.weight": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      },
+      "output.bias": {
+        "relative_l2": 0.0,
+        "max_abs": 0.0,
+        "finite": true
+      }
+    }
+  },
+  "stage": "wide"
+}

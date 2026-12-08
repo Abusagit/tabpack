@@ -1,0 +1,91 @@
+{
+  "linear_only_fixed_upstream": true,
+  "shape": [
+    4,
+    256,
+    20061
+  ],
+  "widths": [
+    64,
+    128,
+    256,
+    512
+  ],
+  "embedding_dims": [
+    4,
+    8,
+    16,
+    32
+  ],
+  "init_scale": 3.1845,
+  "prediction": {
+    "relative_l2": 0.0003111716585548359,
+    "reference_l2": 41.173423767089844,
+    "difference_l2": 0.012812002561986446,
+    "max_abs": 0.001953125,
+    "finite": true
+  },
+  "first_linear_output": {
+    "relative_l2": 0.0003111716585548359,
+    "reference_l2": 41.173423767089844,
+    "difference_l2": 0.012812002561986446,
+    "max_abs": 0.001953125,
+    "finite": true
+  },
+  "gradients": {
+    "num_module.weight": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.00026310927933081985,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "num_module.bias": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.0002614276309031993,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "num_module.elementwise_affine_weight": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.0003926571225747466,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "num_module.elementwise_affine_bias": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.0005366849945858121,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "backbone.blocks.0.linear.weight": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.016085263341665268,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "backbone.blocks.0.linear.bias": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.0009487533825449646,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    "raw_numerical_input": {
+      "relative_l2": 0.0,
+      "reference_l2": 0.0008256262517534196,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    }
+  },
+  "math_flags": {
+    "allow_tf32": false,
+    "allow_bf16_reduced_precision_reduction": false
+  },
+  "torch": "2.14.0+cu126"
+}

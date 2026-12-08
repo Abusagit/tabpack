@@ -1,0 +1,93 @@
+{
+  "h1": {
+    "correctness": "passed",
+    "matched_optimizer_steps": 32,
+    "exact_weights_gradients_momentum": true,
+    "review_regressions": {
+      "passed": 20,
+      "skipped": 4
+    },
+    "check_runs": [
+      "20261203T194300Z-689b5a98",
+      "20261203T195903Z-3ed2de7b"
+    ],
+    "implementation": "cached exact preflight momentum/Nesterov candidates reused in optimizer step; transactional validation retained"
+  },
+  "h2": {
+    "correctness": "passed",
+    "output_exact": true,
+    "max_gradient_relative_l2": 1.078e-07,
+    "max_state_relative_l2_after_10_adamw_steps": 2.464e-06,
+    "check_runs": [
+      "20261203T200610Z-8816db83"
+    ],
+    "implementation": "existing compile_model_numerical_embeddings=True only"
+  },
+  "h3": {
+    "correctness": "passed under canonical math flags",
+    "check_runs": [
+      "20261203T195752Z-c211feb4",
+      "20261203T195833Z-e38fa99b",
+      "20261203T201132Z-c956e5a5"
+    ],
+    "implementation": "implicit embedding GEMM; full backward regenerates tiles and directly reduces embedding gradients; 38.25MiB batch-reduction partials, no full306MiB embedding/dEmbedding",
+    "scope": "several fixed tiles tested; result applies to implementation, not all possible fusion kernels",
+    "best_case": "h3_wide_full",
+    "canonical_correctness_run": "20261203T203508Z-4350c07d",
+    "worst_forward_relative_l2": 7.384e-05,
+    "worst_fixed_upstream_gradient_relative_l2": 9.82e-08,
+    "model_3step_max_gradient_relative_l2": 1.54e-07,
+    "no_materialized_embedding_activation_verified_by_trace": true
+  },
+  "h4": {
+    "correctness": "isolated operators and lifecycle passed; full-network gradient gate failed",
+    "implementation": "compute compaction including compact embeddings/firstLinear/NS plus omitted-column transactional guard; padded parameter/state storage retained",
+    "check_runs": [
+      "20261203T202056Z-63e4c7e2",
+      "20261203T203352Z-136119ee",
+      "20261203T203416Z-2ffaf888"
+    ],
+    "omitted_momentum_atomic_guard_passed": true,
+    "excluded_checks": {
+      "20261203T202621Z-ffb2d8a4": "standalone large-shape test used default reduced-precision reduction=True, unlike benchmarkFalse; being rerun with common.setup_torch"
+    },
+    "isolated_wide_gradients_exact": true,
+    "isolated_wide_forward_relative_l2": 0.00031117,
+    "full_network_prediction_relative_l2": 0.0003373,
+    "full_network_deepest_bias_gradient_relative_l2": 0.060279,
+    "full_network_gradient_gate": 0.05,
+    "ns_update_max_member_relative_l2": 0.003712,
+    "interpretation": "Same-upstream backward is exact; BF16 forward rounding followed by nonlinearities likely amplifies full-network gradient differences. Quality/convergence not tested; do not claim full numerical equivalence.",
+    "small_and_lifecycle_all_errors_zero": true
+  },
+  "h5": {
+    "correctness": "passed",
+    "source_commit": "f467ea9445dfb4983371c4eac9ea72012965dba0",
+    "output_relative_l2": 6.1219e-05,
+    "all_gradients_exact": true,
+    "check_runs": [
+      "20261203T200516Z-a200f1f2"
+    ],
+    "implementation": "team TritonGroupedLinearPack only on first Linear; full input columns retained"
+  },
+  "h6": {
+    "correctness": "not numerically equivalent",
+    "implementation": "BF16 cosine phase/cosine/affine with FP32 master parameters; original categorical FP32 concat retained",
+    "diagnostic_scope": "synthetic embeddings with nonzero affine weights, frequency taken from canonical seed; not whole-Homecredit quality or AUC measurement",
+    "canonical_frequency": 3.184537808988764,
+    "output_relative_l2": 0.060354,
+    "input_gradient_relative_l2": 0.13606,
+    "max_parameter_gradient_relative_l2": 0.13259,
+    "check_runs": [
+      "20261203T195250Z-e9e76fd3",
+      "20261203T200547Z-e7b6dd64"
+    ],
+    "reason": "BF16 rounding of cosine phase causes substantial error even at sampled frequency"
+  },
+  "common_regressions": {
+    "run_id": "20261203T202713Z-49d49c42",
+    "passed": 37,
+    "skipped": 1
+  },
+  "methodology_review": "Independent read-only review found no critical protocol/queue issues; all standalone GEMM oracle flags explicitly aligned or rerun."
+}

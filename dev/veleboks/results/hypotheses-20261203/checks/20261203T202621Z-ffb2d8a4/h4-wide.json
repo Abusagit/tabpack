@@ -1,0 +1,158 @@
+{
+  "shape": [
+    4,
+    256,
+    20061
+  ],
+  "widths": [
+    64,
+    128,
+    256,
+    512
+  ],
+  "embedding_dims": [
+    4,
+    8,
+    16,
+    32
+  ],
+  "init_scale": 3.1845,
+  "prediction": {
+    "relative_l2": 0.0014857396776012507,
+    "reference_l2": 1.9592422246932983,
+    "difference_l2": 0.0029109239112585783,
+    "max_abs": 0.0009765625,
+    "finite": true
+  },
+  "first_linear_output": {
+    "relative_l2": 0.00255970184167988,
+    "reference_l2": 41.173423767089844,
+    "difference_l2": 0.10539168864488602,
+    "max_abs": 0.001953125,
+    "finite": true
+  },
+  "gradients": {
+    "num_module.weight": {
+      "relative_l2": 0.051142841934628924,
+      "reference_l2": 0.003618513932451606,
+      "difference_l2": 0.000185061086085625,
+      "max_abs": 3.7525431253015995e-05,
+      "finite": true
+    },
+    "num_module.bias": {
+      "relative_l2": 0.051461612759613265,
+      "reference_l2": 0.0034935143776237965,
+      "difference_l2": 0.00017978188407141715,
+      "max_abs": 1.77652073034551e-05,
+      "finite": true
+    },
+    "num_module.elementwise_affine_weight": {
+      "relative_l2": 0.05470065735888739,
+      "reference_l2": 0.005774376913905144,
+      "difference_l2": 0.00031586221302859485,
+      "max_abs": 2.6846653781831264e-05,
+      "finite": true
+    },
+    "num_module.elementwise_affine_bias": {
+      "relative_l2": 0.0553501505941909,
+      "reference_l2": 0.007252969779074192,
+      "difference_l2": 0.00040145296952687204,
+      "max_abs": 1.8880236893892288e-05,
+      "finite": true
+    },
+    "backbone.blocks.0.linear.weight": {
+      "relative_l2": 0.053962481151784536,
+      "reference_l2": 0.12022363394498825,
+      "difference_l2": 0.006487565580755472,
+      "max_abs": 0.0005950927734375,
+      "finite": true
+    },
+    "backbone.blocks.0.linear.bias": {
+      "relative_l2": 0.05467120746415545,
+      "reference_l2": 0.013753840699791908,
+      "difference_l2": 0.0007519390783272684,
+      "max_abs": 0.0005946159362792969,
+      "finite": true
+    },
+    "backbone.blocks.1.linear.weight": {
+      "relative_l2": 0.04856222016839109,
+      "reference_l2": 0.009869223460555077,
+      "difference_l2": 0.0004792714025825262,
+      "max_abs": 7.034838199615479e-05,
+      "finite": true
+    },
+    "backbone.blocks.1.linear.bias": {
+      "relative_l2": 0.07753464888961764,
+      "reference_l2": 0.006838586181402206,
+      "difference_l2": 0.0005302273784764111,
+      "max_abs": 0.0003287792205810547,
+      "finite": true
+    },
+    "backbone.blocks.2.linear.weight": {
+      "relative_l2": 0.06137312570305765,
+      "reference_l2": 0.0034286302980035543,
+      "difference_l2": 0.00021042575826868415,
+      "max_abs": 1.9609928131103516e-05,
+      "finite": true
+    },
+    "backbone.blocks.2.linear.bias": {
+      "relative_l2": 0.10387511916145156,
+      "reference_l2": 0.003209784161299467,
+      "difference_l2": 0.000333416712237522,
+      "max_abs": 0.0001392364501953125,
+      "finite": true
+    },
+    "output.weight": {
+      "relative_l2": 0.005498134717733325,
+      "reference_l2": 0.016651393845677376,
+      "difference_l2": 9.15516066015698e-05,
+      "max_abs": 3.0517578125e-05,
+      "finite": true
+    },
+    "output.bias": {
+      "relative_l2": 0.0002810891766392934,
+      "reference_l2": 0.027142256498336792,
+      "difference_l2": 7.62939453125e-06,
+      "max_abs": 7.62939453125e-06,
+      "finite": true
+    }
+  },
+  "ns_updates": [
+    {
+      "relative_l2": 0.0037116478806657905,
+      "reference_l2": 7.069407939910889,
+      "difference_l2": 0.026239152997732162,
+      "max_abs": 0.00146484375,
+      "finite": true
+    },
+    {
+      "relative_l2": 0.0,
+      "reference_l2": 10.31763744354248,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    {
+      "relative_l2": 0.0,
+      "reference_l2": 13.390769958496094,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    },
+    {
+      "relative_l2": 0.0,
+      "reference_l2": 14.275282859802246,
+      "difference_l2": 0.0,
+      "max_abs": 0.0,
+      "finite": true
+    }
+  ],
+  "ns_update_all": {
+    "relative_l2": 0.0011296485975316494,
+    "reference_l2": 23.227712631225586,
+    "difference_l2": 0.026239152997732162,
+    "max_abs": 0.00146484375,
+    "finite": true
+  },
+  "torch": "2.14.0+cu126"
+}

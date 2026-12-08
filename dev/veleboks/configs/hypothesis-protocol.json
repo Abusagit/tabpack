@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "base_commit": "9e88871ffc7a44a21e0c00c936c47d963771d52a",
+  "host": "ysda_imladris",
+  "gpu_uuid": "GPU-fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+  "gpu": "NVIDIA RTX A4000 16GB",
+  "python": "/home/skobeleviv/tabpack-envs/torch214/bin/python",
+  "torch": "2.14.0+cu126",
+  "config": "dev/veleboks/configs/homecredit-default-diverse-embeddings-grouped.json",
+  "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+  "cases": [
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6"
+  ],
+  "baseline": "original grouped Muon; no experimental install",
+  "order": [
+    "baseline",
+    "candidate",
+    "candidate",
+    "baseline"
+  ],
+  "epoch": 1,
+  "wait_steps": 20,
+  "warmup_steps": 3,
+  "active_steps": 40,
+  "primary_metric": "synchronized active-window wall ms per training step",
+  "secondary_metrics": [
+    "forward/backward/optimizer CUDA-event phase ms",
+    "active peak allocated MiB"
+  ],
+  "queue": "dev/veleboks/scripts/gpu_queue.py absolute path in worktree-check-profiling; shared SQLite FIFO + remote flock retained by child processes",
+  "external_load_policy": "idle before GPU job; reject measured windows with foreign pmon SM/memory activity; never kill other workloads",
+  "correctness": "independent reference output/all relevant gradients/optimizer state and multistep checks; precision-changing H6 separately classified",
+  "scope": "short training windows, not convergence or final quality"
+}

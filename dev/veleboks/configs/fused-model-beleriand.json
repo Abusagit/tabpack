@@ -1,0 +1,14 @@
+{
+  "series": "fused-model-revalidation-20261208",
+  "host": "ysda_beleriand",
+  "gpu_index": "3",
+  "gpu_uuid": "GPU-972b1ac9-5c27-384f-8f3b-b917fd06deba",
+  "remote_python": "~/tabpack-envs/torch214/bin/python",
+  "torch_version": "2.14.0+cu126",
+  "hardware": "NVIDIA RTX A4000 16GB",
+  "python_version": "3.12.9",
+  "triton": "3.8.0",
+  "load_config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+  "control_policy": "All old controls remeasured on this physicalGPU; do not compare absolute oldimladrisnumbers",
+  "idle_timeout": 180
+}

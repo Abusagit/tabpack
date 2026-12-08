@@ -1,0 +1,307 @@
+{
+  "protocol": {
+    "version": 1,
+    "base_commit": "9e88871ffc7a44a21e0c00c936c47d963771d52a",
+    "host": "ysda_imladris",
+    "gpu_uuid": "GPU-fe2d8dfd-06f2-a5c4-a7fd-4a5f23947005",
+    "gpu": "NVIDIA RTX A4000 16GB",
+    "python": "/home/skobeleviv/tabpack-envs/torch214/bin/python",
+    "torch": "2.14.0+cu126",
+    "config": "dev/veleboks/configs/homecredit-default-diverse-embeddings-grouped.json",
+    "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+    "cases": [
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6"
+    ],
+    "baseline": "original grouped Muon; no experimental install",
+    "order": [
+      "baseline",
+      "candidate",
+      "candidate",
+      "baseline"
+    ],
+    "epoch": 1,
+    "wait_steps": 20,
+    "warmup_steps": 3,
+    "active_steps": 40,
+    "primary_metric": "synchronized active-window wall ms per training step",
+    "secondary_metrics": [
+      "forward/backward/optimizer CUDA-event phase ms",
+      "active peak allocated MiB"
+    ],
+    "queue": "dev/veleboks/scripts/gpu_queue.py absolute path in worktree-check-profiling; shared SQLite FIFO + remote flock retained by child processes",
+    "external_load_policy": "idle before GPU job; reject measured windows with foreign pmon SM/memory activity; never kill other workloads",
+    "correctness": "independent reference output/all relevant gradients/optimizer state and multistep checks; precision-changing H6 separately classified",
+    "scope": "short training windows, not convergence or final quality"
+  },
+  "records": [
+    {
+      "case": "h1",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h1-preflight",
+      "run_id": "20261203T194442Z-902b1887",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h1-preflight/dev/veleboks/artifacts/runs/20261203T194442Z-902b1887/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h1-preflight/dev/veleboks/artifacts/runs/20261203T194442Z-902b1887/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.38397729350254,
+        "forward_ms": 17.46748173236847,
+        "backward_ms": 35.65268611907959,
+        "optimizer_ms": 64.12819256782532,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.21508116461337,
+          117.55287342239171
+        ]
+      },
+      "candidate": {
+        "wall_ms": 113.91151731368154,
+        "forward_ms": 17.46119668483734,
+        "backward_ms": 35.655719423294066,
+        "optimizer_ms": 60.66292476654053,
+        "peak_mib": 5463.28662109375,
+        "wall_windows_ms": [
+          113.78604948986322,
+          114.03698513749987
+        ]
+      },
+      "wall_reduction_percent": 2.958206102642602,
+      "forward_reduction_percent": 0.03598141751299799
+    },
+    {
+      "case": "h2",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings",
+      "run_id": "20261203T195319Z-e631668a",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings/dev/veleboks/artifacts/runs/20261203T195319Z-e631668a/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings/dev/veleboks/artifacts/runs/20261203T195319Z-e631668a/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.48041087994352,
+        "forward_ms": 17.46800470352173,
+        "backward_ms": 35.679103946685785,
+        "optimizer_ms": 64.20075492858888,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.35351840034127,
+          117.60730335954577
+        ]
+      },
+      "candidate": {
+        "wall_ms": 102.42059616139159,
+        "forward_ms": 14.154048013687134,
+        "backward_ms": 23.732673239707946,
+        "optimizer_ms": 64.40185585021973,
+        "peak_mib": 5149.55029296875,
+        "wall_windows_ms": [
+          102.39500091411173,
+          102.44619140867144
+        ]
+      },
+      "wall_reduction_percent": 12.819000721696472,
+      "forward_reduction_percent": 18.97158116270983
+    },
+    {
+      "case": "h6",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings",
+      "run_id": "20261203T200054Z-5f1fea3b",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings/dev/veleboks/artifacts/runs/20261203T200054Z-5f1fea3b/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h2-h6-embeddings/dev/veleboks/artifacts/runs/20261203T200054Z-5f1fea3b/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.52252250444144,
+        "forward_ms": 17.502118396759034,
+        "backward_ms": 35.66772470474243,
+        "optimizer_ms": 64.22076177597046,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.41454054135829,
+          117.63050446752459
+        ]
+      },
+      "candidate": {
+        "wall_ms": 108.21831788634881,
+        "forward_ms": 14.71896322965622,
+        "backward_ms": 29.043072485923766,
+        "optimizer_ms": 64.32259855270385,
+        "peak_mib": 5149.16162109375,
+        "wall_windows_ms": [
+          108.27211905270815,
+          108.16451671998948
+        ]
+      },
+      "wall_reduction_percent": 7.916954486524908,
+      "forward_reduction_percent": 15.901818877069118
+    },
+    {
+      "case": "h3_full",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused",
+      "run_id": "20261203T200704Z-1c123cd6",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T200704Z-1c123cd6/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T200704Z-1c123cd6/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.48576395912096,
+        "forward_ms": 17.494949626922608,
+        "backward_ms": 35.67705588340759,
+        "optimizer_ms": 64.18081302642823,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.29691524524242,
+          117.6746126729995
+        ]
+      },
+      "candidate": {
+        "wall_ms": 127.88852686062455,
+        "forward_ms": 31.23871991634369,
+        "backward_ms": 32.27228693962097,
+        "optimizer_ms": 64.24638724327087,
+        "peak_mib": 5148.57763671875,
+        "wall_windows_ms": [
+          127.65671135857701,
+          128.1203423626721
+        ]
+      },
+      "wall_reduction_percent": -8.854488025564722,
+      "forward_reduction_percent": -78.55850163907351
+    },
+    {
+      "case": "h3_wide",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused",
+      "run_id": "20261203T201207Z-9b0c70a2",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T201207Z-9b0c70a2/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T201207Z-9b0c70a2/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.5887314369902,
+        "forward_ms": 17.51406075954437,
+        "backward_ms": 35.71091194152832,
+        "optimizer_ms": 64.22988805770873,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.55190740805119,
+          117.62555546592921
+        ]
+      },
+      "candidate": {
+        "wall_ms": 133.99469089927152,
+        "forward_ms": 19.0905344247818,
+        "backward_ms": 50.535962200164796,
+        "optimizer_ms": 64.2351999759674,
+        "peak_mib": 5438.962890625,
+        "wall_windows_ms": [
+          133.99127144366503,
+          133.998110354878
+        ]
+      },
+      "wall_reduction_percent": -13.951982695784437,
+      "forward_reduction_percent": -9.00118874132787
+    },
+    {
+      "case": "h3_wide_full",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused",
+      "run_id": "20261203T202845Z-4673d23b",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h3-fused/dev/veleboks/artifacts/runs/20261203T202845Z-4673d23b/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.38605997525156,
+        "forward_ms": 17.474393582344057,
+        "backward_ms": 35.64634871482849,
+        "optimizer_ms": 64.134015750885,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.27026144508272,
+          117.50185850542039
+        ]
+      },
+      "candidate": {
+        "wall_ms": 116.43135114572942,
+        "forward_ms": 19.108211112022403,
+        "backward_ms": 32.892032051086424,
+        "optimizer_ms": 64.29847011566162,
+        "peak_mib": 5148.57763671875,
+        "wall_windows_ms": [
+          116.20978997088969,
+          116.65291232056916
+        ]
+      },
+      "wall_reduction_percent": 0.8133068183082459,
+      "forward_reduction_percent": -9.34978099228083
+    },
+    {
+      "case": "h4",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h4-compact",
+      "run_id": "20261203T202155Z-d060ddee",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h4-compact/dev/veleboks/artifacts/runs/20261203T202155Z-d060ddee/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h4-compact/dev/veleboks/artifacts/runs/20261203T202155Z-d060ddee/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.49510024674237,
+        "forward_ms": 17.49416916370392,
+        "backward_ms": 35.67838797569274,
+        "optimizer_ms": 64.18906869888306,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.23228245973587,
+          117.75791803374887
+        ]
+      },
+      "candidate": {
+        "wall_ms": 103.27816490316764,
+        "forward_ms": 20.520639944076535,
+        "backward_ms": 17.792460775375368,
+        "optimizer_ms": 64.8368003845215,
+        "peak_mib": 5397.6357421875,
+        "wall_windows_ms": [
+          103.21656400337815,
+          103.33976580295712
+        ]
+      },
+      "wall_reduction_percent": 12.100024012676991,
+      "forward_reduction_percent": -17.29988290413811
+    },
+    {
+      "case": "h5",
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/h5-widths",
+      "run_id": "20261203T201629Z-f6ee1859",
+      "source_manifest": "/Users/veleboks/.herdr/worktrees/tabpack/h5-widths/dev/veleboks/artifacts/runs/20261203T201629Z-f6ee1859/manifest.json",
+      "raw_summary": "/Users/veleboks/.herdr/worktrees/tabpack/h5-widths/dev/veleboks/artifacts/runs/20261203T201629Z-f6ee1859/output/benchmark/summary.json",
+      "config_sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "independently_validated": true,
+      "baseline": {
+        "wall_ms": 117.52421904820949,
+        "forward_ms": 17.50490882396698,
+        "backward_ms": 35.68682351112366,
+        "optimizer_ms": 64.20081968307495,
+        "peak_mib": 5435.052734375,
+        "wall_windows_ms": [
+          117.42933867499232,
+          117.61909942142665
+        ]
+      },
+      "candidate": {
+        "wall_ms": 108.72193069662899,
+        "forward_ms": 16.158067107200623,
+        "backward_ms": 28.155008387565612,
+        "optimizer_ms": 64.2739968776703,
+        "peak_mib": 5422.22314453125,
+        "wall_windows_ms": [
+          108.69146268814802,
+          108.75239870510995
+        ]
+      },
+      "wall_reduction_percent": 7.489765448234731,
+      "forward_reduction_percent": 7.694080159516837
+    }
+  ]
+}

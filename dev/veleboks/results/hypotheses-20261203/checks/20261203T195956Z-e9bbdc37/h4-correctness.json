@@ -1,0 +1,23 @@
+{
+  "prediction_relative_l2": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "gradient_relative_l2": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parameter_relative_l2_after_step": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "replacement_removal_prediction_relative_l2": [
+    0.0,
+    0.0
+  ],
+  "torch": "2.14.0+cu126",
+  "scope": "three BF16 training steps plus replacement/removal; not convergence"
+}

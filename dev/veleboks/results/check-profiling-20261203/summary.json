@@ -1,0 +1,134 @@
+{
+  "protocol": "common.run; ABBA; 20 wait + 3 warmup + active steps; sum of six nonoverlapping CUDA-event phase means, not wall latency or training to convergence",
+  "cases": [
+    {
+      "dataset": "homecredit-default",
+      "native_ms": 159.73300616647612,
+      "cublas_ms": 117.45813879289344,
+      "speedup": 1.3599143303992183,
+      "time_reduction_percent": 26.465956152808634,
+      "optimizer_ms": [
+        107.24696311950683,
+        64.16384024620056
+      ],
+      "reports": [
+        "/home/skobeleviv/tabpack-runs/20261203T182654Z-6f2eda43/output/homecredit-default-0-0/report.json",
+        "/home/skobeleviv/tabpack-runs/20261203T182654Z-6f2eda43/output/homecredit-default-1-1/report.json",
+        "/home/skobeleviv/tabpack-runs/20261203T182654Z-6f2eda43/output/homecredit-default-2-1/report.json",
+        "/home/skobeleviv/tabpack-runs/20261203T182654Z-6f2eda43/output/homecredit-default-3-0/report.json"
+      ]
+    }
+  ],
+  "commit": "9e88871",
+  "timing_run": "20261203T182654Z-6f2eda43",
+  "profile_run": "20261203T190259Z-9a9269aa",
+  "tests_run": "20261203T190635Z-cf62102b",
+  "tests": {
+    "passed": 57,
+    "skipped": 5
+  },
+  "profile_limitation": "Shared GPU activity observed; use trace for shapes and operation attribution only, not uncontended latency.",
+  "phases_ms": {
+    "gather": {
+      "native": 0.09034320050850511,
+      "grouped": 0.0900352006778121
+    },
+    "forward": {
+      "native": 17.147174382209776,
+      "grouped": 17.487667250633237
+    },
+    "loss": {
+      "native": 0.01804880048148334,
+      "grouped": 0.018790800124406815
+    },
+    "backward": {
+      "native": 35.22868466377258,
+      "grouped": 35.69596209526062
+    },
+    "optimizer": {
+      "native": 107.24696311950683,
+      "grouped": 64.16384024620056
+    },
+    "zero_grad": {
+      "native": 0.0017919999969308264,
+      "grouped": 0.0018431999968015588
+    }
+  },
+  "hypotheses": [
+    {
+      "idea": "Fuse/reuse preflight momentum and Nesterov candidate; preserve all-groups validation before mutation",
+      "evidence": "_validate_grouped_updates computes previous.lerp then grad.lerp before _step_muon repeats momentum and Nesterov calculation on [16,512,20061]",
+      "status": "unmeasured"
+    },
+    {
+      "idea": "Compact embeddings per member and corresponding first-layer columns",
+      "evidence": "sampled embedding dimension mean 14.25 vs max32; compact total first-layer input ratio 0.4585015702; combined actual widths and input columns GEMM arithmetic ratio 0.3132325314",
+      "status": "unmeasured; arithmetic ratios are not latency speedups; preserve update scaling and normalization"
+    },
+    {
+      "idea": "Compile/fuse numerical embeddings and backward; reduce large materializations",
+      "evidence": "addcmul,cos,cat,addcmul and backward sin/mul/reductions on [16,256,612,31/32]",
+      "status": "unmeasured"
+    },
+    {
+      "idea": "Avoid repeated FP32/BF16 casts and large strided copies around first Linear and Muon",
+      "evidence": "aten::copy_ on first-layer activations and weights in forward/backward/optimizer",
+      "status": "unmeasured; verify numerical equivalence"
+    },
+    {
+      "idea": "Group first Linear by active width and input dimension; evaluate existing rectangular kernels through common.run",
+      "evidence": "native LinearPack uses padded baddbmm/bmm at max width512, mean actual width340",
+      "status": "unmeasured"
+    }
+  ],
+  "source_sha256": {
+    "src/tabpackage/metrics.py": "666b47b78860d0fde739279a12d511fe22e7710cc340195b658a31da6c0ce51d",
+    "src/tabpackage/nn.py": "a3ecbf400066b3dc381b4635bdcea7ec9a2c647cd8859be95ec6d2ca85a345e5",
+    "src/tabpackage/__init__.py": "78fc739fe0fc38c553238bd2cf0b71bca3813c9d8f429d5c06b6619e3437b48d",
+    "src/tabpackage/_muon_grouped.py": "dcdcedf4234ecb68c39efb4dde3e8137e7cc23ce0119c379f5a3eedc6d77e564",
+    "src/tabpackage/ensemble.py": "bdf895a0a124612febf000c93e919428a5560db971634393bf427600e2042134",
+    "src/tabpackage/_instrument.py": "bff738d3c783fc36252feb171bb4e3fec524e3446666f4ceba4229e835030b15",
+    "src/tabpackage/_training.py": "c07b0140ffd84c61a193d617b28983d4df8a73ca8055d8ec5b67caba8105ede1",
+    "src/tabpackage/optim.py": "de8cd0af4e1ffa853f5ee9e72149aacef0352008411b91c099b7edde9f1cb45e",
+    "src/tabpackage/csrc/muon_grouped.cpp": "6f2cd35fc588cf6789d303ec76abec3de06ef37d3f6096694ca81c69e9a66c96",
+    "src/tabpackage/utils/__init__.py": "a36ace9d79adc5f518541295e8d043ceb30a663a667a6c6b25fb670766dc74c5",
+    "src/tabpackage/utils/torch.py": "e6f893902ccde15e2878ae4aabc2d59d5a85f5aad91597c8fb5aba45215fb83b",
+    "src/tabpackage/sklearn/_data.py": "6b47fedf4e34ca5c16801a7a5b7b77d56a42e86d16a36b8553d1ce6bcd4eead2",
+    "src/tabpackage/sklearn/__init__.py": "59262bf71c2f3c84a45d10febfdb6b4af0bd74fc734783d01d2f6318a1f196c1",
+    "src/tabpackage/sklearn/_estimators.py": "b707ad2545817ab9aa2b7f411cfe775856a58055c80d807b940316721888de0b",
+    "src/tabpackage/sklearn/_config.py": "64e445118de08777175d42011d7c80b6c61e537ff717bb1e530a3a1c12faeeca"
+  },
+  "source_snapshots_verified": [
+    "20261203T182654Z-6f2eda43",
+    "20261203T190259Z-9a9269aa",
+    "20261203T190635Z-cf62102b"
+  ],
+  "rebase": {
+    "current_branch": "worktree/check-profiling",
+    "onto": "fix/muon-review",
+    "result": "already up to date; both refs point to 9e88871"
+  },
+  "tensor_sizes": {
+    "first_linear_weight_fp32_mib": 626.90625,
+    "numerical_embedding_activation_fp32_mib": 306.0
+  },
+  "excluded_runs": {
+    "20261203T174257Z-2b8dd662": "Benchmark rejected foreign SM activity before completing ABBA",
+    "20261203T190213Z-a98a366e": "SSH disconnected before trace/report saved",
+    "20261203T192010Z-de3ba001": "Stopped while waiting for idle GPU; no computation started"
+  },
+  "rejected_launches": [
+    "20261203T174232Z-89eaba13",
+    "20261203T175002Z-0283103b"
+  ],
+  "profile_options": {
+    "profile": "torch",
+    "epoch": 1,
+    "wait": 20,
+    "warmup": 1,
+    "steps": 3,
+    "record_shapes": true,
+    "with_stack": false,
+    "profile_memory": false
+  }
+}

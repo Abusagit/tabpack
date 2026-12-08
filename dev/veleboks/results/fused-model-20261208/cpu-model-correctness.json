@@ -1,0 +1,42 @@
+{
+  "device": "cpu",
+  "passed": true,
+  "records": [
+    {
+      "dimension": 32,
+      "categorical": [],
+      "output_relative_l2": 0.0,
+      "gradient_max_relative_l2": 0.0,
+      "selected_relative_l2": 0.0,
+      "dispatch": {
+        "candidate": "best_mix",
+        "fused_forward_calls": 0
+      }
+    },
+    {
+      "dimension": 32,
+      "categorical": [
+        3,
+        5
+      ],
+      "output_relative_l2": 0.0,
+      "gradient_max_relative_l2": 0.0,
+      "selected_relative_l2": 0.0,
+      "dispatch": {
+        "candidate": "best_mix",
+        "fused_forward_calls": 0
+      }
+    },
+    {
+      "dimension": 64,
+      "categorical": [],
+      "output_relative_l2": 0.0,
+      "gradient_max_relative_l2": 0.0,
+      "selected_relative_l2": 0.0,
+      "dispatch": {
+        "candidate": "best_mix",
+        "fused_forward_calls": 0
+      }
+    }
+  ]
+}

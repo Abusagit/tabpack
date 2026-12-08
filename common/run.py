@@ -2,7 +2,8 @@
 
     python -m common.run CONFIG.json [--mode train|infer] [--profile MODE]
                          [--epoch E] [--wait M] [--warmup Y] [--steps N] [--repeat X]
-                         [--out DIR] [--max-epochs K] [--variant native|compiled]
+                         [--out DIR] [--max-epochs K]
+                         [--variant native|compiled|fused-embeddings]
 
 See common/README.md for the full instructions, nsys/ncu wrappers and outputs.
 """
@@ -16,6 +17,7 @@ import math
 import os
 import platform
 import random
+import sys
 import time
 from pathlib import Path
 
@@ -35,18 +37,32 @@ from common.profiling import MODES, Instrumenter, Schedule
 
 
 def _native(kwargs: dict) -> dict:
+    fused = sys.modules.get('dev.veleboks.hypotheses.fused_model')
+    if fused is not None:
+        fused.uninstall()
     return kwargs
 
 
 def _compiled(kwargs: dict) -> dict:
     return {
-        **kwargs,
+        **_native(kwargs),
         'compile_model': True,
         'compile_optimizer_muon_newton_schulz': True,
     }
 
 
-VARIANTS = {'native': _native, 'compiled': _compiled}
+def _fused_embeddings(kwargs: dict) -> dict:
+    from dev.veleboks.hypotheses.fused_model import install
+
+    install()
+    return kwargs
+
+
+VARIANTS = {
+    'native': _native,
+    'compiled': _compiled,
+    'fused-embeddings': _fused_embeddings,
+}
 
 
 class _ProfileFinished(Exception):

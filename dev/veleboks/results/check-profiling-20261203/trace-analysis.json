@@ -1,0 +1,4825 @@
+{
+  "run_id": "20261203T190259Z-9a9269aa",
+  "steps": 3,
+  "method": "GPU kernels/memcpy/memset -> CUDA correlation -> runtime External id -> CPU op; phase from launch timestamp in tabpack phase. Unattributed kernels include warmup work and are excluded from active phase totals.",
+  "limitation": "Foreign GPU activity observed. These durations are diagnostic only and must not be used as uncontended timing estimates.",
+  "operations": [
+    {
+      "phase": "optimizer",
+      "operator": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_grouped_128x64_64x3_align8>(cutlass_80_tensorop_bf16_s16816gemm_bf16_grouped_128x64_64x3_align8::Params)",
+      "shapes": [],
+      "gpu_ms_per_step": 30.418563666666667,
+      "calls": 165
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 25.258819333333335,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 25.210286333333332,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_32x3_nn",
+      "shapes": [],
+      "gpu_ms_per_step": 17.662803666666665,
+      "calls": 135
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 16.550697333333332,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          1,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 11.505776666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 10.384090333333333,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          512,
+          20061
+        ]
+      ],
+      "gpu_ms_per_step": 9.909925,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          32
+        ],
+        [
+          16,
+          256,
+          612,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 9.522362333333334,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_grouped_128x64_64x3_align8>(cutlass_80_tensorop_bf16_s16816gemm_bf16_grouped_128x64_64x3_align8::Params)",
+      "shapes": [],
+      "gpu_ms_per_step": 8.992602,
+      "calls": 55
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::baddbmm",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          256,
+          20061
+        ],
+        [
+          16,
+          20061,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 8.548164666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          16,
+          20061,
+          256
+        ],
+        [
+          16,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 8.479802,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          20061,
+          512
+        ],
+        [
+          16,
+          20061,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 6.492259333333333,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 5.986157666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::ne",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 5.578232,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          20061,
+          512
+        ],
+        [
+          16,
+          20061,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 5.542051000000001,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ],
+        [
+          16,
+          256,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 5.388738999999999,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_32x3_nn",
+      "shapes": [],
+      "gpu_ms_per_step": 5.01947,
+      "calls": 45
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 4.964696,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 4.784109,
+      "calls": 6
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1}>(at::TensorIteratorBase&, at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1}>(at::TensorIteratorBase&, at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1} const&)::{lambda(int)#1})",
+      "shapes": [],
+      "gpu_ms_per_step": 4.719832333333333,
+      "calls": 4
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ],
+        [
+          16,
+          256,
+          612,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 4.610797333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::cat",
+      "shapes": [
+        [
+          [
+            16,
+            256,
+            19584
+          ],
+          [
+            16,
+            256,
+            477
+          ]
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 4.603405333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 4.548974999999998,
+      "calls": 123
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sin",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 4.525026666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::neg",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 4.453016,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::cat",
+      "shapes": [
+        [
+          [
+            16,
+            256,
+            612,
+            1
+          ],
+          [
+            16,
+            256,
+            612,
+            31
+          ]
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 4.222669,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::linalg_vector_norm",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 4.018861333333334,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          32
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 3.8566203333333338,
+      "calls": 6
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::lerp_scalar_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float, float)#1}, std::array<char*, 3ul> >(int, at::native::(anonymous namespace)::lerp_scalar_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float, float)#1}, std::array<char*, 3ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 3.8340716666666665,
+      "calls": 17
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          20061
+        ],
+        [
+          16,
+          256,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 3.776727666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::cos",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 3.752983333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::addcmul",
+      "shapes": [
+        [
+          16,
+          1,
+          612,
+          32
+        ],
+        [
+          16,
+          1,
+          612,
+          32
+        ],
+        [
+          16,
+          256,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 3.580887333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 3.076076666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn",
+      "shapes": [],
+      "gpu_ms_per_step": 2.8935269999999997,
+      "calls": 90
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          32
+        ],
+        [
+          16,
+          1,
+          612,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 2.598689333333333,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::DivFunctor<c10::BFloat16> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::DivFunctor<c10::BFloat16> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::DivFunctor<c10::BFloat16> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::DivFunctor<c10::BFloat16> > const&)::{lambda(int)#1})",
+      "shapes": [],
+      "gpu_ms_per_step": 2.364598333333334,
+      "calls": 4
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          20061
+        ],
+        [
+          16,
+          256,
+          20061
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 2.123211333333333,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1})",
+      "shapes": [],
+      "gpu_ms_per_step": 2.0431156666666666,
+      "calls": 1
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::addcmul",
+      "shapes": [
+        [
+          16,
+          1,
+          612,
+          31
+        ],
+        [
+          16,
+          1,
+          612,
+          31
+        ],
+        [
+          16,
+          256,
+          612,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 1.9612166666666666,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 1.8249290000000002,
+      "calls": 4
+    },
+    {
+      "phase": "unattributed",
+      "operator": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn",
+      "shapes": [],
+      "gpu_ms_per_step": 1.6385186666666665,
+      "calls": 30
+    },
+    {
+      "phase": "unattributed",
+      "operator": "Memcpy DtoD (Device -> Device)",
+      "shapes": [],
+      "gpu_ms_per_step": 1.5981013333333343,
+      "calls": 38
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::any",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ]
+      ],
+      "gpu_ms_per_step": 1.3650783333333332,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::bitwise_and",
+      "shapes": [
+        [
+          16,
+          512,
+          20061
+        ],
+        [
+          16,
+          512,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 1.303862,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 1.2441290000000003,
+      "calls": 9
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::BFloat16, at::native::NormTwoOps<c10::BFloat16, float, c10::BFloat16, true>, unsigned int, c10::BFloat16, 4, 4> >(at::native::ReduceOp<c10::BFloat16, at::native::NormTwoOps<c10::BFloat16, float, c10::BFloat16, true>, unsigned int, c10::BFloat16, 4, 4>)",
+      "shapes": [],
+      "gpu_ms_per_step": 1.221601,
+      "calls": 4
+    },
+    {
+      "phase": "optimizer",
+      "operator": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_nn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_nn_align8::Params)",
+      "shapes": [],
+      "gpu_ms_per_step": 1.0063686666666667,
+      "calls": 15
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 1.004662,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          1,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 0.9911043333333334,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::clamp_min",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.9599366666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.9352746666666667,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_nn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_nn_align8::Params)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.8889503333333335,
+      "calls": 5
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.781516,
+      "calls": 18
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.7774830000000003,
+      "calls": 18
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          1,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.3289393333333333,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.26398,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.17959466666666665,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::ne",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.16648566666666667,
+      "calls": 9
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          5
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.10778766666666668,
+      "calls": 69
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+      "shapes": [],
+      "gpu_ms_per_step": 0.100768,
+      "calls": 14
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::bitwise_and",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [
+          16,
+          512,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.09969066666666666,
+      "calls": 9
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::cat",
+      "shapes": [
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.095008,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.09336466666666667,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::linalg_vector_norm",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.08491699999999999,
+      "calls": 18
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.08475799999999999,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          6
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.07879500000000005,
+      "calls": 48
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          8
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.07009133333333332,
+      "calls": 42
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.06670966666666668,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "Memcpy HtoD (Pageable -> Device)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.061992666666666654,
+      "calls": 165
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          477
+        ],
+        [
+          16,
+          256,
+          477
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.061205999999999997,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.059019,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.058944333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "gather",
+      "operator": "aten::index",
+      "shapes": [
+        [
+          267645,
+          612
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.057461,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.05463466666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          612,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.052970666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::any",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.05251200000000001,
+      "calls": 18
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          7
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.04501366666666668,
+      "calls": 27
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          10,
+          512,
+          256
+        ],
+        [
+          10,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.044970333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::baddbmm",
+      "shapes": [
+        [
+          10,
+          1,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          512,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.04176033333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          512,
+          512
+        ],
+        [
+          10,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.04145066666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          512,
+          512
+        ],
+        [
+          10,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.04058666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          512,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.039317333333333336,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.03645833333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::div_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.035658666666666665,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::baddbmm",
+      "shapes": [
+        [
+          6,
+          1,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          512,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.035328,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.035019,
+      "calls": 9
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::threshold_backward",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.033963,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.03341966666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.032736,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.031925666666666665,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::bernoulli_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.030933333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.030688,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          4
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.030507000000000003,
+      "calls": 18
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          512,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.02973866666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          5
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.02797933333333334,
+      "calls": 69
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          9
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.026410666666666662,
+      "calls": 18
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.026368000000000003,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          512,
+          512
+        ],
+        [
+          6,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.026175333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          6,
+          512,
+          256
+        ],
+        [
+          6,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.025685666666666662,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.023733333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          16,
+          256,
+          1
+        ],
+        [
+          16,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.02354133333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          512,
+          512
+        ],
+        [
+          6,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.023456333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::div_",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.022879999999999998,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.022335666666666663,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.022005333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.021760333333333333,
+      "calls": 6
+    },
+    {
+      "phase": "unattributed",
+      "operator": "Memcpy HtoD (Pageable -> Device)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.021599000000000004,
+      "calls": 55
+    },
+    {
+      "phase": "gather",
+      "operator": "aten::index",
+      "shapes": [
+        [
+          267645,
+          84
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.021301333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.021023666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          12
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.020244999999999996,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::bernoulli_",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.020192333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          6
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.019510333333333327,
+      "calls": 48
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512,
+          512
+        ],
+        [],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.019327999999999998,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          8
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.01853833333333334,
+      "calls": 42
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16
+        ],
+        [
+          16
+        ]
+      ],
+      "gpu_ms_per_step": 0.018485666666666664,
+      "calls": 27
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_copy",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.018442666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.017824333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.017567666666666665,
+      "calls": 9
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          1,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 0.017077666666666668,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.017056333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.01694966666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::threshold_backward",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.016906666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.016053666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.01584,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::baddbmm",
+      "shapes": [
+        [
+          3,
+          1,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          512,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.015552,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::div_",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.015285333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::DivFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::DivFunctor<float> >, std::array<char*, 3ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.01518933333333333,
+      "calls": 10
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.015178000000000002,
+      "calls": 30
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          512,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.015168,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          612,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 0.015093,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 0.014645666666666666,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.014592,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.014485,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.014271666666666667,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          10
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.014229666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          3,
+          512,
+          256
+        ],
+        [
+          3,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.013973333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.013909,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.013867333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::bmm",
+      "shapes": [
+        [
+          16,
+          512,
+          256
+        ],
+        [
+          16,
+          256,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.013866666666666668,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.013557333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.013462,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          10
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.013429333333333335,
+      "calls": 9
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.012960000000000001,
+      "calls": 10
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          512,
+          512
+        ],
+        [
+          3,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.012629333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_copy",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.012501333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::bernoulli_",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.012480000000000002,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.012320333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::baddbmm",
+      "shapes": [
+        [
+          16,
+          1,
+          1
+        ],
+        [
+          16,
+          256,
+          512
+        ],
+        [
+          16,
+          512,
+          1
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.012202666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.01217066666666667,
+      "calls": 10
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.01216,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          7
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.011861000000000002,
+      "calls": 27
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.011551333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::BUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::BUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.011285,
+      "calls": 20
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        [
+          10,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.010667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.010602333333333333,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          3
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.010293333333333333,
+      "calls": 6
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.009877333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::clamp_min",
+      "shapes": [
+        [
+          10,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.009749333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.009621333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::div_",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.009557333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          6
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.009429,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16
+        ],
+        [],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.009354333333333333,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.00928,
+      "calls": 6
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::sqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::sqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.0088,
+      "calls": 10
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.008608000000000001,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_copy",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.008597333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sqrt",
+      "shapes": [
+        [
+          16,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.008596666666666667,
+      "calls": 12
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::threshold_backward",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.008480000000000001,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sub",
+      "shapes": [
+        [],
+        [
+          16
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.008352333333333335,
+      "calls": 15
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.008352333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.008181333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add",
+      "shapes": [
+        [
+          16,
+          1,
+          1
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.007978333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          9
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007946666666666668,
+      "calls": 18
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1}, std::array<char*, 4ul> >(int, at::native::addcmul_cuda_kernel(at::TensorIteratorBase&, c10::Scalar const&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float, float, float)#1}, std::array<char*, 4ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.007936000000000002,
+      "calls": 10
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          4
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007882333333333331,
+      "calls": 18
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.007808333333333333,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::arange",
+      "shapes": [
+        [],
+        [],
+        [],
+        [
+          0
+        ]
+      ],
+      "gpu_ms_per_step": 0.007786666666666667,
+      "calls": 15
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          10
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007776666666666666,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007755,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16
+        ],
+        [],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.007701,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          512,
+          512
+        ],
+        [
+          3,
+          512,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007658666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.007498333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.007456,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          16,
+          1,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007445333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "gather",
+      "operator": "aten::index",
+      "shapes": [
+        [
+          267645
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007434666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007413333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          612,
+          31
+        ],
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0071466666666666675,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          612,
+          32
+        ],
+        [
+          16,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0071466666666666675,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::bernoulli_",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007146666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sqrt",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ]
+      ],
+      "gpu_ms_per_step": 0.007115,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          6
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.007104333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sqrt",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ]
+      ],
+      "gpu_ms_per_step": 0.007104,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.006795333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.006730333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          3
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.00672,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16
+        ],
+        [],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.006709333333333333,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::where",
+      "shapes": [
+        [
+          10
+        ],
+        [
+          10
+        ],
+        [
+          10
+        ]
+      ],
+      "gpu_ms_per_step": 0.006592666666666667,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::add",
+      "shapes": [
+        [
+          10
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.006592000000000001,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::where",
+      "shapes": [
+        [
+          3
+        ],
+        [
+          3
+        ],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.006581333333333334,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::where",
+      "shapes": [
+        [
+          6
+        ],
+        [
+          6
+        ],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.006549666666666667,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.006431000000000001,
+      "calls": 12
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.006293,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.006272,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.006218666666666667,
+      "calls": 10
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.006123000000000001,
+      "calls": 9
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.006122666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          3
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005994666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          256,
+          512
+        ],
+        [],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.005941333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::add",
+      "shapes": [
+        [
+          3
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.005877333333333333,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::add",
+      "shapes": [
+        [
+          6
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.005824000000000001,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          1
+        ],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.00576,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::_local_scalar_dense",
+      "shapes": [
+        []
+      ],
+      "gpu_ms_per_step": 0.005696,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0056103333333333335,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.005600000000000001,
+      "calls": 12
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          12
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005365333333333332,
+      "calls": 12
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005344,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          612,
+          31
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.005237666666666667,
+      "calls": 6
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005226333333333334,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          6
+        ]
+      ],
+      "gpu_ms_per_step": 0.005173333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005163333333333333,
+      "calls": 9
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          612,
+          32
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.005162666666666667,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0050346666666666665,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::threshold_backward",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.005034333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        [
+          6,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.004576,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.004554666666666667,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::scatter_",
+      "shapes": [
+        [
+          16,
+          256,
+          13
+        ],
+        [],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.00448,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.004458333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::index_add_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.004309333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          10
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003978666666666667,
+      "calls": 9
+    },
+    {
+      "phase": "loss",
+      "operator": "aten::mean",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.0038079999999999998,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          16,
+          256,
+          1
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.0037333333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          512,
+          3
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0036156666666666663,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0036053333333333337,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::index_select",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [],
+        [
+          3
+        ]
+      ],
+      "gpu_ms_per_step": 0.003552,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.0035306666666666663,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          512
+        ],
+        [
+          6,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003477333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          1,
+          512
+        ],
+        [
+          6,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003456333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512
+        ],
+        [
+          16,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003456,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          512
+        ],
+        [
+          3,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0034346666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          1,
+          512
+        ],
+        [
+          10,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003381,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          512
+        ],
+        [
+          10,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003359666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::clamp_min",
+      "shapes": [
+        [
+          6,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0033066666666666665,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          1,
+          512
+        ],
+        [
+          3,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0032853333333333332,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          32
+        ],
+        [
+          16,
+          32
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0032533333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sum",
+      "shapes": [
+        [
+          16
+        ],
+        [],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.0032533333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.003178666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.0031360000000000003,
+      "calls": 3
+    },
+    {
+      "phase": "loss",
+      "operator": "aten::sub_",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        [
+          16,
+          256
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.003104,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.0030933333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::lt",
+      "shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.0030293333333333335,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.002965666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512,
+          1
+        ],
+        [
+          16,
+          512,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.002816,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<c10::BFloat16>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<c10::BFloat16>, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.0026560000000000004,
+      "calls": 4
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::mul",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        [
+          3,
+          256,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.0025280000000000003,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          3
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0024213333333333335,
+      "calls": 6
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::clamp_min",
+      "shapes": [
+        [
+          3,
+          256,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.002336,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnOther_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnOther_add<float>, std::array<char*, 2ul>)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.002304,
+      "calls": 4
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0022080000000000003,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sqrt",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ]
+      ],
+      "gpu_ms_per_step": 0.0022080000000000003,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          10,
+          1,
+          512
+        ],
+        [
+          10,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0020803333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0020693333333333336,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::sub",
+      "shapes": [
+        [],
+        [
+          16
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.002026333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          1,
+          1
+        ],
+        [
+          16,
+          1,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.002016,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          512,
+          1
+        ],
+        [
+          16,
+          512,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0019946666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "loss",
+      "operator": "aten::log_sigmoid_forward",
+      "shapes": [
+        [
+          16,
+          256
+        ]
+      ],
+      "gpu_ms_per_step": 0.001984,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sigmoid",
+      "shapes": [
+        [
+          16,
+          256
+        ]
+      ],
+      "gpu_ms_per_step": 0.0018773333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0018666666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0017816666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          6,
+          1,
+          512
+        ],
+        [
+          6,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0017066666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::lerp_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0017066666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.001632,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::sqrt",
+      "shapes": [
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.001621,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0016106666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0015893333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0015893333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256,
+          13
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0015786666666666668,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          3,
+          1,
+          512
+        ],
+        [
+          3,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0015680000000000002,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::sub",
+      "shapes": [
+        [],
+        [
+          10
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0015249999999999999,
+      "calls": 3
+    },
+    {
+      "phase": "loss",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        [
+          16,
+          256
+        ]
+      ],
+      "gpu_ms_per_step": 0.0014826666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::addcmul_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0014723333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          1,
+          1
+        ],
+        [
+          16,
+          1,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.001472,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.001472,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::sub_",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        [
+          16,
+          256
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0014186666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        [
+          16,
+          256
+        ]
+      ],
+      "gpu_ms_per_step": 0.0014186666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0014083333333333333,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.001408,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "Memset (Device)",
+      "shapes": [],
+      "gpu_ms_per_step": 0.0014076666666666669,
+      "calls": 4
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::div",
+      "shapes": [
+        [
+          16,
+          1,
+          512
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0014076666666666667,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::mul_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "gpu_ms_per_step": 0.001376,
+      "calls": 3
+    },
+    {
+      "phase": "optimizer",
+      "operator": "aten::add_",
+      "shapes": [
+        [
+          16,
+          1
+        ],
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.0013653333333333334,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::sub",
+      "shapes": [
+        [],
+        [
+          6
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0013226666666666669,
+      "calls": 3
+    },
+    {
+      "phase": "forward",
+      "operator": "aten::sub",
+      "shapes": [
+        [],
+        [
+          3
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0013226666666666669,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::copy_",
+      "shapes": [
+        [
+          16,
+          256,
+          1
+        ],
+        [
+          16,
+          256,
+          1
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0013226666666666669,
+      "calls": 3
+    },
+    {
+      "phase": "unattributed",
+      "operator": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::FillFunctor<c10::BFloat16> >(at::TensorIteratorBase&, at::native::FillFunctor<c10::BFloat16> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::FillFunctor<c10::BFloat16> >(at::TensorIteratorBase&, at::native::FillFunctor<c10::BFloat16> const&)::{lambda(int)#1})",
+      "shapes": [],
+      "gpu_ms_per_step": 0.0012586666666666666,
+      "calls": 1
+    },
+    {
+      "phase": "loss",
+      "operator": "aten::fill_",
+      "shapes": [
+        [
+          16,
+          256
+        ],
+        []
+      ],
+      "gpu_ms_per_step": 0.0011946666666666666,
+      "calls": 3
+    },
+    {
+      "phase": "backward",
+      "operator": "aten::fill_",
+      "shapes": [
+        [],
+        []
+      ],
+      "gpu_ms_per_step": 0.001152,
+      "calls": 3
+    }
+  ]
+}

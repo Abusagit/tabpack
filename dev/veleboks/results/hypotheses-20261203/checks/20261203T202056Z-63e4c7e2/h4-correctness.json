@@ -1,0 +1,45 @@
+{
+  "prediction_relative_l2": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "gradient_relative_l2": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "parameter_relative_l2_after_step": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lifecycle_training_prediction_relative_l2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lifecycle_training_gradient_relative_l2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "same_state_lifecycle_prediction_relative_l2": [
+    0.0,
+    0.0
+  ],
+  "same_state_lifecycle_gradient_relative_l2": [
+    0.0,
+    0.0
+  ],
+  "same_state_lifecycle_update_relative_l2": [
+    0.0,
+    0.0
+  ],
+  "omitted_momentum_rejected_atomically": true,
+  "unsynced_trajectory_gradient_within_5pct": true,
+  "torch": "2.14.0+cu126",
+  "scope": "three BF16 training steps plus replacement/removal; not convergence"
+}

@@ -1,0 +1,57 @@
+{
+  "cases": [
+    {
+      "d_in": 20061,
+      "batch": 256,
+      "widths": [
+        64,
+        128,
+        256,
+        512
+      ],
+      "bias": true,
+      "comparisons": {
+        "output": {
+          "relative_l2": 6.121924525359645e-05,
+          "max_abs": 0.0078125
+        },
+        "input_gradient": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        },
+        "weight_gradient": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        },
+        "bias_gradient": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        }
+      }
+    },
+    {
+      "d_in": 257,
+      "batch": 17,
+      "widths": [
+        32,
+        64
+      ],
+      "bias": false,
+      "comparisons": {
+        "output": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        },
+        "input_gradient": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        },
+        "weight_gradient": {
+          "relative_l2": 0.0,
+          "max_abs": 0.0
+        }
+      }
+    }
+  ],
+  "passed": true
+}

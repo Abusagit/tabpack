@@ -744,7 +744,12 @@ class MuonAdamWPack(OptimizerPack):
                     )
         self._grouped_runtimes.clear()
 
-    def _step_muon(self, group: dict[str, Any]) -> None:
+    def _step_muon(
+        self,
+        group: dict[str, Any],
+        *,
+        validated_updates: dict[int, tuple[Tensor, Tensor]] | None = None,
+    ) -> None:
         lr = group['muon_lr']
         momentum = group['muon_momentum']
         weight_decay = group['weight_decay']
@@ -775,23 +780,43 @@ class MuonAdamWPack(OptimizerPack):
 
             maybe_unsqueeze = functools.partial(_maybe_unsqueeze, p=p)
 
+            prepared = (
+                None
+                if validated_updates is None
+                else validated_updates.pop(id(p), None)
+            )
             state = self.state[p]
             if len(state) == 0:
-                # Initialize the state.
-                state['muon_momentum_buffer'] = torch.zeros_like(p)
+                # The opt-in experiment reuses the already validated new momentum.
+                state['muon_momentum_buffer'] = (
+                    torch.zeros_like(p) if prepared is None else prepared[0]
+                )
             momentum_buffer: Tensor = state['muon_momentum_buffer']
 
             if weight_decay_multiplier is not None:
                 p.mul_(maybe_unsqueeze(weight_decay_multiplier))
 
-            momentum_buffer.lerp_(grad, maybe_unsqueeze(1 - momentum))
-            update = (
-                (grad.lerp_ if self._allow_inplace_grad_mutation else grad.lerp)(
-                    momentum_buffer, maybe_unsqueeze(momentum)
+            if prepared is None:
+                momentum_buffer.lerp_(grad, maybe_unsqueeze(1 - momentum))
+                update = (
+                    (grad.lerp_ if self._allow_inplace_grad_mutation else grad.lerp)(
+                        momentum_buffer, maybe_unsqueeze(momentum)
+                    )
+                    if nesterov
+                    else momentum_buffer
                 )
-                if nesterov
-                else momentum_buffer
-            )
+            else:
+                if momentum_buffer is not prepared[0]:
+                    momentum_buffer.copy_(prepared[0])
+                if nesterov:
+                    update = (
+                        grad.copy_(prepared[1])
+                        if self._allow_inplace_grad_mutation
+                        else prepared[1]
+                    )
+                else:
+                    update = momentum_buffer
+                del prepared
             if skip_zero_updates:
                 # All-zero updates do not contribute to the optimization step, and
                 # therefore can be safely skipped without participating in the
@@ -925,11 +950,14 @@ class MuonAdamWPack(OptimizerPack):
             else:
                 p.add_((exp_avg / denom).mul_(maybe_unsqueeze(step_size)), alpha=-1)
 
-    def _validate_grouped_updates(self) -> None:
+    def _validate_grouped_updates(
+        self, *, reuse: bool = False
+    ) -> dict[int, tuple[Tensor, Tensor]]:
         # Validate every group before any Muon or AdamW mutation. In particular,
         # an invalid later group must not leave earlier groups half-updated.
         from tabpackage._muon_grouped import GroupedNewtonSchulz
 
+        validated_updates = {}
         for group in self.param_groups:
             widths = group.get('muon_grouped_widths')
             if not group['muon'] or widths is None:
@@ -946,6 +974,8 @@ class MuonAdamWPack(OptimizerPack):
                 if previous is None:
                     previous = torch.zeros_like(p)
                 candidate = previous.lerp(grad, 1 - momentum)
+                if reuse:
+                    next_momentum = candidate
                 if group['muon_nesterov']:
                     candidate = grad.lerp(candidate, momentum)
                 runtime = self._grouped_runtimes.setdefault(
@@ -956,6 +986,9 @@ class MuonAdamWPack(OptimizerPack):
                     widths,
                     rectangular=group.get('muon_grouped_rectangular', False),
                 )
+                if reuse:
+                    validated_updates[id(p)] = (next_momentum, candidate)
+        return validated_updates
 
     @torch.no_grad()
     def step(self, closure: Callable[[], Tensor] | None = None) -> Tensor | None:  # ty: ignore[invalid-method-override]
@@ -964,12 +997,19 @@ class MuonAdamWPack(OptimizerPack):
         if closure is not None:
             loss = closure()
 
+        validated_updates = None
         if self._muon_backend == 'grouped':
-            self._validate_grouped_updates()
+            if getattr(self, '_reuse_grouped_preflight', False):
+                validated_updates = self._validate_grouped_updates(reuse=True)
+            else:
+                self._validate_grouped_updates()
 
         for group in self.param_groups:
             if group['muon']:
-                self._step_muon(group)
+                if validated_updates:
+                    self._step_muon(group, validated_updates=validated_updates)
+                else:
+                    self._step_muon(group)
             else:
                 self._step_adamw(group)
 

@@ -1,0 +1,32 @@
+{
+  "jobs": [
+    {
+      "id": 43,
+      "label": "fused-model-three-datasets-20261210",
+      "pid": 2793,
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/worktree-check-profiling",
+      "command": "[\"dev/veleboks/scripts/benchmark_fused_model.py\"]",
+      "status": "failed",
+      "submitted": 1796916008.280771,
+      "started": 1796916008.2811542,
+      "ended": 1796916058.472956,
+      "exit_code": 1
+    },
+    {
+      "id": 44,
+      "label": "fused-model-e64-fixed-20261210",
+      "pid": 2882,
+      "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/worktree-check-profiling",
+      "command": "[\"dev/veleboks/scripts/benchmark_fused_model.py\"]",
+      "status": "done",
+      "submitted": 1796916118.012743,
+      "started": 1796916118.013364,
+      "ended": 1796916872.935606,
+      "exit_code": 0
+    }
+  ],
+  "no_overlap": true,
+  "excluded_run": "20261210T152008Z-53f1d618",
+  "excluded_reason": "E64 dX shared memory limit before any timing; fixed by BF2 at E64, E32 BF4 unchanged",
+  "gpu_released": true
+}

@@ -27,6 +27,7 @@ def main():
     device = 'cpu' if args.cpu else 'cuda'
     records = []
     for dimension, cats in ((32, []), (32, [3, 5]), (64, [])):
+        print(f'Checking E={dimension}, categorical={cats}', flush=True)
         run.VARIANTS['native']({})
         torch.manual_seed(72)
         model = (

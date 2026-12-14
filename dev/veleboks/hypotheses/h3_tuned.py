@@ -315,7 +315,9 @@ def backward(inputs, dy, candidate=DEFAULT_CANDIDATE, audit=False):
     bm,bnx,wx,sx=cfg['dx']; chunks=triton.cdiv(m,bm)
     partials=[torch.empty((p,f,chunks,e),dtype=torch.float32,device=x.device) for _ in range(4)]
     dx=torch.empty((p,m,f),dtype=torch.float32,device=x.device)
-    bf=cfg.get('dx_features',1)
+    # Keep the grouped dX tile at most 128 embedding channels on Ampere.
+    # E32 retains its measured BF4 tile; E64 uses BF2 to fit shared memory.
+    bf=min(cfg.get('dx_features',1), max(1,128//e))
     if bf>1:
         kx=_dx_features[(triton.cdiv(f,bf),chunks,p)](
             x,ew,eb,aw,w,dy,dimensions,widths,dx,*partials,

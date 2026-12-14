@@ -1,0 +1,124 @@
+{
+  "case": "fused_model",
+  "module": "",
+  "config_sha256": "8ddf27b538fed04c2413457c28f984d518fead17ad3c1ac135f3a75f3e6aed21",
+  "config": {
+    "name": "california-diverse-embeddings",
+    "seed": 0,
+    "n_models": 64,
+    "max_ensemble_size": 64,
+    "widths": [
+      32,
+      64,
+      128,
+      256,
+      384,
+      512
+    ],
+    "depth_min": 1,
+    "depth_max": 4,
+    "embedding_dims": [
+      4,
+      8,
+      16,
+      32,
+      48,
+      64
+    ],
+    "init_scale": [
+      0.001,
+      20.0
+    ],
+    "dropout_max": 0.7,
+    "adamw_lr": [
+      3e-05,
+      0.01
+    ],
+    "muon_lr": [
+      0.0003,
+      0.15
+    ],
+    "weight_decay": [
+      0.0001,
+      2.0
+    ],
+    "batch_size": 256,
+    "max_epochs": 60,
+    "inference_batch_size": 256,
+    "model_patience": 16,
+    "ensemble_patience": 32,
+    "profile_epoch": 3,
+    "dataset": "california-sklearn",
+    "autocast": "bfloat16",
+    "use_paper_cache": false,
+    "use_cublas_muon": true,
+    "muon_skip_zero_updates": false,
+    "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+  },
+  "environment": {
+    "python": "3.12.9",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "53eaee12-1803-f8da-7399-ccdbfda91a18",
+    "host": "beleriand"
+  },
+  "protocol": {
+    "order": [
+      "baseline",
+      "fused_model",
+      "fused_model",
+      "baseline"
+    ],
+    "wait": 20,
+    "warmup": 3,
+    "active": 20,
+    "epoch": 1,
+    "training": "unmodified common.run",
+    "primary": "synchronized active-window wall ms/step"
+  },
+  "reports": [
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/california/0-baseline/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/california/1-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/california/2-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/california/3-baseline/report.json"
+  ],
+  "baseline": {
+    "wall_ms": 45.290741592179984,
+    "phase_sum_ms": 45.26714688488282,
+    "peak_mib": 1516.3701171875,
+    "wall_windows_ms": [
+      45.24514088407159,
+      45.33634230028838
+    ],
+    "phases_ms": {
+      "gather": 0.018008000031113622,
+      "forward": 4.723265600204467,
+      "loss": 0.00965120007749647,
+      "backward": 7.8747888088226325,
+      "optimizer": 32.63999967575073,
+      "zero_grad": 0.0014335999963805079
+    }
+  },
+  "candidate": {
+    "wall_ms": 42.58374352939427,
+    "phase_sum_ms": 42.55798246207996,
+    "peak_mib": 1484.47509765625,
+    "wall_windows_ms": [
+      42.66302965115756,
+      42.50445740763098
+    ],
+    "phases_ms": {
+      "gather": 0.017256800038740038,
+      "forward": 3.7046648144721983,
+      "loss": 0.009369600145146251,
+      "backward": 6.218639993667603,
+      "optimizer": 32.606668853759764,
+      "zero_grad": 0.0013823999965097756
+    }
+  },
+  "wall_reduction_percent": 5.9769347279866825,
+  "forward_reduction_percent": 21.56560464624675
+}

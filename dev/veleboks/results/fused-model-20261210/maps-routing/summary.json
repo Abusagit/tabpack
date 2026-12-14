@@ -1,0 +1,121 @@
+{
+  "case": "fused_model",
+  "module": "",
+  "config_sha256": "23521b186b853982877e7b6a3ba3abe2f770d64fddd7ba12e495c22ff9414971",
+  "config": {
+    "name": "maps-routing-diverse-embeddings",
+    "seed": 0,
+    "n_models": 16,
+    "max_ensemble_size": 32,
+    "widths": [
+      64,
+      128,
+      256,
+      384,
+      512
+    ],
+    "depth_min": 1,
+    "depth_max": 4,
+    "dropout_max": 0.5,
+    "adamw_lr": [
+      0.0001,
+      0.005
+    ],
+    "muon_lr": [
+      0.001,
+      0.1
+    ],
+    "weight_decay": [
+      0.001,
+      1.0
+    ],
+    "batch_size": 256,
+    "max_epochs": null,
+    "inference_batch_size": 256,
+    "model_patience": 16,
+    "ensemble_patience": 32,
+    "profile_epoch": 3,
+    "dataset": "maps-routing",
+    "embedding_dims": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "init_scale": [
+      0.001,
+      20.0
+    ],
+    "autocast": "bfloat16",
+    "use_paper_cache": false,
+    "use_cublas_muon": true,
+    "muon_skip_zero_updates": false,
+    "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+  },
+  "environment": {
+    "python": "3.12.9",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "53eaee12-1803-f8da-7399-ccdbfda91a18",
+    "host": "beleriand"
+  },
+  "protocol": {
+    "order": [
+      "baseline",
+      "fused_model",
+      "fused_model",
+      "baseline"
+    ],
+    "wait": 20,
+    "warmup": 3,
+    "active": 40,
+    "epoch": 1,
+    "training": "unmodified common.run",
+    "primary": "synchronized active-window wall ms/step"
+  },
+  "reports": [
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/maps-routing/0-baseline/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/maps-routing/1-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/maps-routing/2-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/maps-routing/3-baseline/report.json"
+  ],
+  "baseline": {
+    "wall_ms": 178.66406553657725,
+    "phase_sum_ms": 178.64765156772484,
+    "peak_mib": 7626.90283203125,
+    "wall_windows_ms": [
+      178.658614854794,
+      178.6695162183605
+    ],
+    "phases_ms": {
+      "gather": 0.10804719906300306,
+      "forward": 23.344988894462585,
+      "loss": 0.01052999987732619,
+      "backward": 54.02690606117248,
+      "optimizer": 101.15573301315308,
+      "zero_grad": 0.0014463999963481911
+    }
+  },
+  "candidate": {
+    "wall_ms": 132.9333358851727,
+    "phase_sum_ms": 132.9156101251283,
+    "peak_mib": 7153.978515625,
+    "wall_windows_ms": [
+      132.80938224634156,
+      133.05728952400386
+    ],
+    "phases_ms": {
+      "gather": 0.10849319882690905,
+      "forward": 8.338868010044099,
+      "loss": 0.010647599888034164,
+      "backward": 22.864724016189577,
+      "optimizer": 101.59152050018311,
+      "zero_grad": 0.0013567999965744093
+    }
+  },
+  "wall_reduction_percent": 25.59593028069892,
+  "forward_reduction_percent": 64.27983732293798
+}

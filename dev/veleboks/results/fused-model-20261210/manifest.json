@@ -1,0 +1,928 @@
+{
+  "run_id": "20261210T152158Z-298a0d7d",
+  "worktree": "/Users/veleboks/.herdr/worktrees/tabpack/worktree-check-profiling",
+  "commit": "87c70a6078aa99614fecd09dc123a69c0decf4be",
+  "branch": "worktree/check-profiling",
+  "host": "ysda_beleriand",
+  "gpu": "6",
+  "remote_python": "~/tabpack-envs/torch214/bin/python",
+  "python_arguments": [
+    "dev/veleboks/scripts/gpu_queue_worker.py",
+    "--gpu-uuid",
+    "GPU-53eaee12-1803-f8da-7399-ccdbfda91a18",
+    "--torch-version",
+    "2.14.0+cu126",
+    "--idle-timeout",
+    "180",
+    "--",
+    "dev/veleboks/scripts/benchmark_fused_model.py"
+  ],
+  "remote_dir": "tabpack-runs/20261210T152158Z-298a0d7d",
+  "files": [
+    {
+      "path": ".dockerignore",
+      "sha256": "024b43c9f54335ac7b18cb80756fea9a2e2dbda99e345e324fe303dbe18ef45f",
+      "bytes": 78
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "438ff5026250c0e1531500365779a7f1da547e29497210002aeb6b4e90c40418",
+      "bytes": 4761
+    },
+    {
+      "path": ".python-version",
+      "sha256": "994bd8b49c741ad0971f8134ae4199fb91148e6b591623f51302165e390cf4e0",
+      "bytes": 8
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "fb48688a647cfb182e636e58a5210d762d90bad27bede54e93aca82ad022d110",
+      "bytes": 11340
+    },
+    {
+      "path": "Makefile",
+      "sha256": "8a7d9fd24a2f755028698e9a1bfecb90687181981c2289aaa0621f19aeff54f8",
+      "bytes": 397
+    },
+    {
+      "path": "README.md",
+      "sha256": "4536c25ef751ba1b86cd97afc773b09d4fe43dae2ed442e9f2f96cbc8e7e1c35",
+      "bytes": 6976
+    },
+    {
+      "path": "assets/tabpack-overview.png",
+      "sha256": "1f06f625699c0cf3b0430aa21237bde6e4586051cc8b3274020b69564f37b11e",
+      "bytes": 496905
+    },
+    {
+      "path": "common/README.md",
+      "sha256": "326a62e05de49d81d1d87291e82414583901fd1500c967c7e93637b6bd24b633",
+      "bytes": 22031
+    },
+    {
+      "path": "common/__init__.py",
+      "sha256": "383c24aae559a75e02deb5ef60cf77dfcf1724775509dfae873a74442f0faf73",
+      "bytes": 85
+    },
+    {
+      "path": "common/configs/california.json",
+      "sha256": "836f0dd1f4e8e827cdfc6fb35485c312cbe532760f17b9fadf353440b31fa5aa",
+      "bytes": 637
+    },
+    {
+      "path": "common/configs/california_diverse_768.json",
+      "sha256": "11127f898ba1cd871f25b9dc2b8808f9c239690f83f22ae1c31a2bf31b4bc25c",
+      "bytes": 741
+    },
+    {
+      "path": "common/configs/california_diverse_compile.json",
+      "sha256": "3f683415968eccbd20973c07025773b2a36167fe0ea60ed86f89b77eec1419e7",
+      "bytes": 784
+    },
+    {
+      "path": "common/configs/california_paper_uniform384.json",
+      "sha256": "544467824de9b1e0bdc8653540a8725f5dd758a0b1f186ec39575f8be2c33f6d",
+      "bytes": 714
+    },
+    {
+      "path": "common/configs/california_paper_uniform384_compile.json",
+      "sha256": "598d847fd567cb38df920280121651da0e4de5b12965b1973ba771505151513b",
+      "bytes": 755
+    },
+    {
+      "path": "common/configs/homecredit.json",
+      "sha256": "86dd684ae7fc7f68bf48688ce7b788fa0859898493cf57fa1a2181f67abeec7a",
+      "bytes": 515
+    },
+    {
+      "path": "common/configs/maps_routing.json",
+      "sha256": "4de3da0ce742cc7cbf84f62e1a8a63a97a1040adb36e11d3e047e31dfcda2e93",
+      "bytes": 511
+    },
+    {
+      "path": "common/configs/maps_routing_1024.json",
+      "sha256": "a336dcb1bfa7ffe5cd3af52a9668c1bdc2777d108a13272fd7ed65f053b130e7",
+      "bytes": 526
+    },
+    {
+      "path": "common/configs/maps_routing_small.json",
+      "sha256": "e11ece1b726df8622345bc63988340611696a52e819a15cc01a04597ed4c68f8",
+      "bytes": 680
+    },
+    {
+      "path": "common/configs/synthetic_hetero_1024.json",
+      "sha256": "84023ba3761df070f42eacd055ba6c10b6985a42620d88448174205d5b7451c9",
+      "bytes": 656
+    },
+    {
+      "path": "common/configs/synthetic_small.json",
+      "sha256": "0c5467767ea90cc78bedc88f68b5926ee8813b2770b8679faf071c1ec90d31cf",
+      "bytes": 623
+    },
+    {
+      "path": "common/data.py",
+      "sha256": "845f681dcfc804406dec38cd62d8fa64dbbaa8b9652cbb69f65ea06fcd4cde28",
+      "bytes": 13552
+    },
+    {
+      "path": "common/profiling.py",
+      "sha256": "a98a77bcc339631542a20cf8e9bcfb9a15bbde14de7eaa10a541704d8b7a46ae",
+      "bytes": 13895
+    },
+    {
+      "path": "common/run.py",
+      "sha256": "4c152524c7a1955ace2be78d4f9bbaf44c26ff36665301613fd731564c04a79b",
+      "bytes": 18575
+    },
+    {
+      "path": "common/tests/test_common.py",
+      "sha256": "c5425ed5d68658500b9d8a0e481b985d346a50cd25778105477ba4c000b123a4",
+      "bytes": 19065
+    },
+    {
+      "path": "dev/veleboks/.gitignore",
+      "sha256": "8c10a35dba8bcc62593d4d1ffc25a8c19e842431274267bc4e3c682b4e3e6b5a",
+      "bytes": 308
+    },
+    {
+      "path": "dev/veleboks/AGENTS.md",
+      "sha256": "6562dd5eecee391978ed101ac77e155bc642876f2b7e9318387462f563436b94",
+      "bytes": 2622
+    },
+    {
+      "path": "dev/veleboks/configs/california-diverse-embeddings.json",
+      "sha256": "5d6796a234184a25f709f46478c21bd945faed083352c56af9c56cdd51ad1153",
+      "bytes": 771
+    },
+    {
+      "path": "dev/veleboks/configs/fused-model-beleriand.json",
+      "sha256": "3ac2bcaf7f253444cbf72d6cc81c1df7a2396e07e5d39a4956c920c64c9365a1",
+      "bytes": 570
+    },
+    {
+      "path": "dev/veleboks/configs/homecredit-default-diverse-embeddings-grouped.json",
+      "sha256": "8d4581aa04c54664bea4e62f694aebfe0797d491083ba3557a335964686e0ed8",
+      "bytes": 825
+    },
+    {
+      "path": "dev/veleboks/configs/homecredit-default-diverse-embeddings.json",
+      "sha256": "8d54e54d3e26709475ea8d76e09256635c252c848a242578900a85763af22332",
+      "bytes": 756
+    },
+    {
+      "path": "dev/veleboks/configs/hypothesis-protocol.json",
+      "sha256": "2a96e9e7c7fa057ea21cf61385a237afa44dbd36fcd8792152dd96d859b72f03",
+      "bytes": 1475
+    },
+    {
+      "path": "dev/veleboks/configs/maps-routing-diverse-embeddings.json",
+      "sha256": "4479064f89e2a6fdc87091b9dc132582bd4129c40038c6c950cc1ec44f973765",
+      "bytes": 744
+    },
+    {
+      "path": "dev/veleboks/configs/op-tuning-beleriand.json",
+      "sha256": "6758ad8a0a1115d220c6d5ad4ab274ec7bf310eba6ec65c9ef66772283b88120",
+      "bytes": 545
+    },
+    {
+      "path": "dev/veleboks/environments/torch212-requirements.txt",
+      "sha256": "c70c61a2f47e8e7c454045dbbb4ad423780f68c400e3c797735989795f23d873",
+      "bytes": 798
+    },
+    {
+      "path": "dev/veleboks/environments/torch214-requirements.txt",
+      "sha256": "e3709f3b286b2cb28341d88b478b635545b8bb1ba4094ad6a668ea2a0d66a1fe",
+      "bytes": 1508
+    },
+    {
+      "path": "dev/veleboks/hypotheses/fused_model.py",
+      "sha256": "1fe1337cab29bdcabd81d6c55d875c0e297e48ca4a1e9b9de3eae49a36c74f04",
+      "bytes": 697
+    },
+    {
+      "path": "dev/veleboks/hypotheses/h3_full.py",
+      "sha256": "e161ac95f7a83e3d372ca1b0d4d0d25de4429a5fdab23222dc87646ad9234a9c",
+      "bytes": 6924
+    },
+    {
+      "path": "dev/veleboks/hypotheses/h3_fused.py",
+      "sha256": "392046b485cd2746eaf1d4b56ec4946886ff6bafbdb4f46a789f0503768e5ed5",
+      "bytes": 8139
+    },
+    {
+      "path": "dev/veleboks/hypotheses/h3_tuned.py",
+      "sha256": "15ef16b302d84d0aa372c9c6d825085cdd630ce22f4ea64cf78bc6269621925f",
+      "bytes": 17929
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/summary.json",
+      "sha256": "0b74c88cdab33301ad3518f3961e790b32c555bac64345f6fb08d9f3ccbd08ba",
+      "bytes": 6062
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/timing-0.json",
+      "sha256": "aee91b32b085a3c6f17e18c603926a52b46220f951afe1365c3bc719f8eacf6b",
+      "bytes": 9879
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/timing-1.json",
+      "sha256": "c6c2e3cb27aa63874f87593c8cf570394cf9f4c4b5dfed364b9d064ab67e9a5c",
+      "bytes": 9868
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/timing-2.json",
+      "sha256": "7b1c83eaf41b9b81bcd3294a55361bebc7c85c0e76a71da19e07ced11a155047",
+      "bytes": 9872
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/timing-3.json",
+      "sha256": "5a461f8bd950c86d8bc68c8f5460b386bade91c33138bf6b09b32445b2a97dc4",
+      "bytes": 9877
+    },
+    {
+      "path": "dev/veleboks/results/check-profiling-20261203/trace-analysis.json",
+      "sha256": "a07f20787787ffca914364e5fde8ee3c774f4b7dc0becc53492f4e734391cabd",
+      "bytes": 86790
+    },
+    {
+      "path": "dev/veleboks/results/common-reproduction.json",
+      "sha256": "5d13f75e2f4254de632da839d9b9180eb874348e1831186903fa05669f139bae",
+      "bytes": 10807
+    },
+    {
+      "path": "dev/veleboks/results/fused-model-20261208/cpu-model-correctness.json",
+      "sha256": "6d9bcf4a02c7e31662aab96a50d5fd19bcdfef2288d3fb529699ec8e645e9547",
+      "bytes": 873
+    },
+    {
+      "path": "dev/veleboks/results/fused-model-20261208/status.json",
+      "sha256": "f450a6f690cc8aeb2b0499cdbeb3a08f34cce84ee5245eb9ccfad3a7eae694fe",
+      "bytes": 2659
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T194300Z-689b5a98/h1-correctness.json",
+      "sha256": "d3afe9bc830f9148bf433cadf4ff28a8852bd2803e9798d232c11c49f40867e4",
+      "bytes": 251
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T194352Z-bdc90585/h3-correctness.json",
+      "sha256": "bd9439085757e4412ee3f6687ccff65c721da0678e9854f1fc4fb821539cc56e",
+      "bytes": 5324
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T195250Z-e9e76fd3/check-h6.json",
+      "sha256": "a6a79304c49c7c7c64dab2b5d82aa68aab709a91f5a8042138297dfbc5ce4f57",
+      "bytes": 7708
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T195752Z-c211feb4/h3-full-correctness.json",
+      "sha256": "a9a833a6b201e04e571e964785cb76e907a0fc56c6965f264124378fcbc37805",
+      "bytes": 5881
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T195833Z-e38fa99b/h3-wide-correctness.json",
+      "sha256": "2e6bf3b2b09f59efcc59de0c387b8cb1022757bee00ea60718bba4fb48ab3f62",
+      "bytes": 5238
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T195956Z-e9bbdc37/h4-correctness.json",
+      "sha256": "492fd4d64dd90c2d26899ee168b689dfcbf2cf7d78d5f69d967583a851f2b087",
+      "bytes": 375
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T200516Z-a200f1f2/check-h5.json",
+      "sha256": "bdcd7bf3701d0317f5794c33247dea47dbb2ca95e28ecaaa29ca73b1d209c1a7",
+      "bytes": 1038
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T200547Z-e7b6dd64/check-h6-canonical-scale.json",
+      "sha256": "58ce2190432987a44e47b9d7ac3a5d1ea9ad7da84c134c17debe1f36f2a128a4",
+      "bytes": 3864
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T200610Z-8816db83/check-h2.json",
+      "sha256": "d2865cd249d27ab0b56a70cf6f3319892dcfcd74acc7ca9e11c7dfdfcf855a5e",
+      "bytes": 7642
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T201132Z-c956e5a5/h3-wide-full-correctness.json",
+      "sha256": "1a90b14360d888ed28bb545f2a87b0e7ef3d902726f2ae242eb1f3cae4dbe71c",
+      "bytes": 5850
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T202056Z-63e4c7e2/h4-correctness.json",
+      "sha256": "36dc9d5620038f8138fa43e8ae065e2babab753f33e59e30bc1d129db1e88143",
+      "bytes": 792
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T202621Z-ffb2d8a4/h4-wide.json",
+      "sha256": "c9b3d32616d6eecd5cfd190014415aedac4baebcbed21bc10cca3192f3bfd41f",
+      "bytes": 4318
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T203352Z-136119ee/h4-wide-isolated.json",
+      "sha256": "33b971d1f05ce3d21f213458051aa9776772f0d0a9f09d1de1f772cb126d269b",
+      "bytes": 2059
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T203416Z-2ffaf888/h4-wide-canonical-flags.json",
+      "sha256": "4396f46c880d33d238a66638d17d15db9a475dc12f978d280f0bb4b919c82179",
+      "bytes": 4475
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/checks/20261203T203508Z-4350c07d/h3-wide-full-canonical-correctness.json",
+      "sha256": "cde99c45961ced364696a76b22bc21d442b27a0c2a7e2856cf1eacc83c1928f7",
+      "bytes": 5996
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/comparison.json",
+      "sha256": "f8626d8c86001c7408dd704ab3857241f5b904688f570d5b73304cb121c28a6e",
+      "bytes": 12457
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/correctness.json",
+      "sha256": "95ea060f68228062c1108e226535279ead9faaa9f289a225eaf1390f2f280ea4",
+      "bytes": 4156
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/queue-audit.json",
+      "sha256": "22c88fe419a490751cf9fb01d7d7a2a6895d112b387d54aeff3aa4b4c17b5cf4",
+      "bytes": 15267
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/0-baseline.json",
+      "sha256": "c130a77623e9cbc897197eedcfe2c286e7caddc49a342996ccc99c4257cfb85d",
+      "bytes": 10015
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/1-h1.json",
+      "sha256": "155012b26c9caa61846c9267574dd956f71034263a8406ad5e15c6fa52136ce7",
+      "bytes": 10008
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/2-h1.json",
+      "sha256": "a8c395529b2660ac65ea855c0af9a79e995110dfc5c005e90368423794b5d9c5",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/3-baseline.json",
+      "sha256": "59f1cb09c3dab33b2d703f544e41291faaa7db50169125aa6ac796a9c2bfb518",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/manifest.json",
+      "sha256": "a8601de2dde4ed9c2590125b22d5327695a048b7bdc3a159f9f60455d0c84e4c",
+      "bytes": 12445
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T194442Z-902b1887/summary.json",
+      "sha256": "e17b5560e751e60e4e1f48cadc5d73f9026e5abe3dd8714442235d69762b2ddd",
+      "bytes": 2888
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/0-baseline.json",
+      "sha256": "c4842d9b527ab214d7558aac9021f6a772277fad8f7734983e83769edfe678e1",
+      "bytes": 10015
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/1-h2.json",
+      "sha256": "8a3d57bc4dd2547a58104be9d5b95370152bc472b737c73a34cd3aa15c5a000f",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/2-h2.json",
+      "sha256": "a17df17283736a63b02ab5ae006f72cac3a54dbbd8c745b5f7d25b60430b32f8",
+      "bytes": 10012
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/3-baseline.json",
+      "sha256": "e25ec9b2c249d14ab5f9cc161ca1aca7e346b7655413d5b7aaa76a3cf398b146",
+      "bytes": 10015
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/manifest.json",
+      "sha256": "61b2ee87daafeee61c96989fa161f47c9fa5997ca1b7c08344382d541a9c205c",
+      "bytes": 12455
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T195319Z-e631668a/summary.json",
+      "sha256": "1b3f76e25dfc959c32b16eb580f3c06b94aeddb8b6c37abe046c2a10f26f852f",
+      "bytes": 3076
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/0-baseline.json",
+      "sha256": "510bc9106e2dd14782317e642551da52870d9870c37d45b3ac1734e09ce1b065",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/1-h6.json",
+      "sha256": "690f880859da586aa847bb1302bbce6f5d1fd091b4136048f0f5634cb82bf233",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/2-h6.json",
+      "sha256": "0e219437c02e7a8ee381a143374a3c48184e607a9a79d864b57b4f3dbe18289c",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/3-baseline.json",
+      "sha256": "93faf0dbd19300f910390bc68ba5cadfac85103b31bd9aa7f13aa917c6e7088d",
+      "bytes": 10010
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/manifest.json",
+      "sha256": "abce1198f51ccb69e17026a38940824f48e07affe27f950b71511217c66f9891",
+      "bytes": 12456
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200054Z-5f1fea3b/summary.json",
+      "sha256": "d190319aa3055b19029ed4e454dd386f5dba0aa629174364bc7457fa7f055d06",
+      "bytes": 3070
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/0-baseline.json",
+      "sha256": "6a78d20af9c89cad05de654a3ad17e016b6c348fb3b1a1bb33c21b0504cabb6b",
+      "bytes": 10009
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/1-h3_full.json",
+      "sha256": "d437e6df1d4d2c72b16453bbe0010e044f45d6a93aa02b80d50cb4f7fb473ced",
+      "bytes": 10016
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/2-h3_full.json",
+      "sha256": "589d491193d0fac8be9750079478fad54139c7178257c1bb57bd46d304453a77",
+      "bytes": 10018
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/3-baseline.json",
+      "sha256": "e45bd08c5e4b1f941d37d08a8a38118b6c8b3e3aa30b8effadd85e08b4aca2a7",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/manifest.json",
+      "sha256": "ce147ca1bc353aec3056ae2879c2aa5d5ae8d34cd00a2a9a4f383b56add83f6c",
+      "bytes": 12939
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T200704Z-1c123cd6/summary.json",
+      "sha256": "51a8fbef7ee36e61084623769d03929c03a8a530fde820e366b142280a6bdba7",
+      "bytes": 3090
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/0-baseline.json",
+      "sha256": "65cee6fc39fe571719113aa11ded7f05b6c4d1d9eed2a8562463521034252e5e",
+      "bytes": 10010
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/1-h3_wide.json",
+      "sha256": "00726a06ae2b095450d34c25fd0ef394790dadb81d4656067eb881c2366e145e",
+      "bytes": 10012
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/2-h3_wide.json",
+      "sha256": "b6201d07d1cbb1aeac68de5bdeb8735dbb586d564aff71bd13897c890aa46cff",
+      "bytes": 10012
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/3-baseline.json",
+      "sha256": "3e97fcd02d5f0c52530e0757a4b58b0df45854c74d0a5f18e80df11cf88e86ff",
+      "bytes": 10016
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/manifest.json",
+      "sha256": "77ce21a092eeb3beae9fa457d0ca346c3e94b1d3a72be8b8969a4e2c172b0aad",
+      "bytes": 12939
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201207Z-9b0c70a2/summary.json",
+      "sha256": "55d76a1f644300035a7a17c04e57afbd752063646cc7a7099419bac817a9a7ec",
+      "bytes": 3088
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/0-baseline.json",
+      "sha256": "0afd225aecb72fca18ae7769f0f1f75bde831c83bc458255a4a7ac9c78d7811f",
+      "bytes": 10008
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/1-h5.json",
+      "sha256": "4ef6a8b4fc9720d9203a72ca4bf52592049ace51e36d44fcc489b6806c145b86",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/2-h5.json",
+      "sha256": "ac7904e3dff50746f53854d68687a960fe9854e9a57ef87470fc1935f187e5c9",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/3-baseline.json",
+      "sha256": "3fdcee3bfff199f5be2ba162d852b61016ad5c78fa9e6c0f14ba6b338db5e605",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/manifest.json",
+      "sha256": "d4fc60b731c9be0e05b92affcc3ec70c61459f26174050725e154afe923fa8a0",
+      "bytes": 12953
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T201629Z-f6ee1859/summary.json",
+      "sha256": "0d85f0c825afe5b0055343f80abed99a2a5b8a1897bad75fb00c4604e4c28508",
+      "bytes": 3072
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/0-baseline.json",
+      "sha256": "3d3165ac5f0f1dd2652da7e5ae15c5ef458bce68dc64046eab356e42ee99e4b0",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/1-h4.json",
+      "sha256": "5e848642ad8adf6c6921e55f42c39976922cf13b4b922ecd72d4b80bfc02f1e9",
+      "bytes": 10008
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/2-h4.json",
+      "sha256": "324763e3fdbbb8a1965fecd076050fbbe838bc92d3283b297ac5cb2b9321fc15",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/3-baseline.json",
+      "sha256": "4bd0b4c1781d8702b4095471e903fc7aa55152cacaa26c6fd7a15ba99183d852",
+      "bytes": 10017
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/manifest.json",
+      "sha256": "ce0ab471f89bc71e2b536859e4f62a9d35b0ba25eb442995e6162fdd143b6643",
+      "bytes": 12614
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202155Z-d060ddee/summary.json",
+      "sha256": "8220458f9ec6fcba7aebaa42fd1543097d9b0f0fdd6f7a6e23dce655965c0e07",
+      "bytes": 3074
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/0-baseline.json",
+      "sha256": "f4f9d525abf95f59c62dc1d1b20fb2b8e6f9b96756ed3d25771647881e052dad",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/1-h3_wide_full.json",
+      "sha256": "683fe50ff8f053eba2414d343330e42e7b9c3e8fb7838ace356cc6b366043ae7",
+      "bytes": 10022
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/2-h3_wide_full.json",
+      "sha256": "5330573a9f15f7c351ef049d2d90c89457b5992a9dce57692ade4408d097ace2",
+      "bytes": 10021
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/3-baseline.json",
+      "sha256": "01ad13b7bec4e5a8deed17edb7474a2951715b93b628ebc1201d0f480b68c808",
+      "bytes": 10010
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/manifest.json",
+      "sha256": "5df22c538f8f724cc0f937428785e3a5f96294745e79acfc01be39c9fba0f9c4",
+      "bytes": 12966
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/runs/20261203T202845Z-4673d23b/summary.json",
+      "sha256": "a48a0d06f2f55e38e5cfdae3d0684f1bf12bb5f39899ef2f19f8c4432a703f86",
+      "bytes": 3125
+    },
+    {
+      "path": "dev/veleboks/results/hypotheses-20261203/summary.json",
+      "sha256": "2b5c37d3f2e60dcdb888d594c30c06ef761657714e15ce327dc70effef1d60d5",
+      "bytes": 11153
+    },
+    {
+      "path": "dev/veleboks/results/muon-first-linear/current-speedups.json",
+      "sha256": "223364954f1096c2318a1f254f7212465c1def4ee7994badbf4b6bef4b9cfa1f",
+      "bytes": 12503
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control-manifest.json",
+      "sha256": "b9a47c2e1b4c21323c152dfe1c6b46b7a8795da18f66ac4e568eb5e3ca4172f5",
+      "bytes": 14046
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control/0-baseline.json",
+      "sha256": "dfa5abd9b092910a046adcb4b8fa2537ff9332893bb26f1ad3143c0ad9352300",
+      "bytes": 10009
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control/1-h2.json",
+      "sha256": "cd832a14f888b916731b0fccc16d719bd84db2be70be097142cd6182df216ddb",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control/2-h2.json",
+      "sha256": "f60cfaf44b0b9be675cb3ef19fb8d1a647e8699b64934119ab93ddbf2599916d",
+      "bytes": 10010
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control/3-baseline.json",
+      "sha256": "99d9e27caaf73ff4c07636aded5eb663c3848234a23a85a48171937cf66f2441",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/compile_control/summary.json",
+      "sha256": "a6ba47d06388b348bda256d4783fe1c22db0829eaf0095775c2a3f577db9f0c9",
+      "bytes": 3069
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/correctness-manifest.json",
+      "sha256": "18ca3f14585cdf08fa59d937f80c3453c0bf79f9944789b3dae238979efd44c1",
+      "bytes": 14151
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused-manifest.json",
+      "sha256": "fda06f1f37e9a125f6458735e191f3ecb944b0407dd359ca13304c5b256679ae",
+      "bytes": 14029
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused/0-baseline.json",
+      "sha256": "2a137d194c1326fe3db98dc17d1a7bda4ef1b95e0592569e84a6a9204cdb57f8",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused/1-h3_tuned.json",
+      "sha256": "688e2a342d229093a17706db6456091d25da6188029ba8ac87d4f87ae0915902",
+      "bytes": 10014
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused/2-h3_tuned.json",
+      "sha256": "44b229cec59803e5af6f70ddb95753beec3e01d74525235a015eb520fc6a0cff",
+      "bytes": 10017
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused/3-baseline.json",
+      "sha256": "6e352c045db773f977bca76e27a65cb891716c86a8a586d5703a6028665f71ea",
+      "bytes": 10012
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/fused/summary.json",
+      "sha256": "b11c1c38117f270ecc26b31df2155f780660fb19f2a32285d140ae5d1c2819ed",
+      "bytes": 3096
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/mix-manifest.json",
+      "sha256": "fdd20c33c469b747e646a10d8e1be4e8c74466d5df76cc2753edd0e847302fa4",
+      "bytes": 14002
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/mix-micro.json",
+      "sha256": "6e67c968583b84f8ad016d89c45b14266e1aae1f99e871707d5a462817d3d64a",
+      "bytes": 147845
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone-manifest.json",
+      "sha256": "b709851f60bd604f4338c862779ca1d4a0e198197adadaef59c608926d318cb9",
+      "bytes": 13872
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone/0-baseline.json",
+      "sha256": "befdae67090444d9c1210d4c1f30f7cc0ea533efba4c61725b7ed7af57e7dadf",
+      "bytes": 10013
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone/1-embedding_warp_tuned.json",
+      "sha256": "992c8eb6fba7cfcbfe789ae48a851db03cd5f2ec279d0a8b34879189dc184458",
+      "bytes": 10033
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone/2-embedding_warp_tuned.json",
+      "sha256": "f3ed5555415066e2fe386fe6735ee94fe7e2dd69fd9c05c6ecd29e30d3502398",
+      "bytes": 10033
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone/3-baseline.json",
+      "sha256": "0aa0bfda7bc8106358893d35ccd9b81f2607f0eefb439ccad28540646aae02cf",
+      "bytes": 10011
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/standalone/summary.json",
+      "sha256": "e609fd7f1190a7f8b9581cc41fa9411ebc8926fe70d0debb623ed972844b7f25",
+      "bytes": 3163
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/summary.json",
+      "sha256": "ad148e0a1c5fed1f52629fd5f6b4de076b0dff0b4b6334f01383abc5f46fee10",
+      "bytes": 90513
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/sweep-manifest.json",
+      "sha256": "dcb538d7b71f109e3eff95ee921872f35ec76f59cf68ef92e20c4efb3a3e6920",
+      "bytes": 13684
+    },
+    {
+      "path": "dev/veleboks/results/op-tuning-20261204/sweep-micro.json",
+      "sha256": "58079552fee18321d8f2f85911c4c9fdcafba63287d511f2403e3bda3c84b946",
+      "bytes": 607427
+    },
+    {
+      "path": "dev/veleboks/results/tabred-torch214-a4000/summary.json",
+      "sha256": "d76995dc00d0c6006c4732b00a93832b1bf91e7cd67becb5ed540824133a9653",
+      "bytes": 4961
+    },
+    {
+      "path": "dev/veleboks/scripts/benchmark_common.py",
+      "sha256": "6ccf6b6e683df84676dac4a6a57ddfb545099b0071ca9db2f59c762e792c6b1a",
+      "bytes": 7571
+    },
+    {
+      "path": "dev/veleboks/scripts/benchmark_fused_model.py",
+      "sha256": "58d1274c35440b6de0b926e73a0963fda1064ae72bb827b00fff65cf6efd1645",
+      "bytes": 1592
+    },
+    {
+      "path": "dev/veleboks/scripts/capture_first_operation.py",
+      "sha256": "45f560fb707a746e6202c224307d6dfe6f55f2626b66c43de14968c858fb6dcd",
+      "bytes": 4744
+    },
+    {
+      "path": "dev/veleboks/scripts/check_fused_model.py",
+      "sha256": "f65de2f48068f895f59265d755dd9043706bfbd7ee695a2c424b790ce04b0684",
+      "bytes": 4151
+    },
+    {
+      "path": "dev/veleboks/scripts/check_muon_review.py",
+      "sha256": "9bafe30fba91d8cf572850a68243001000c23fd3db52bbebd113b5a02516ce41",
+      "bytes": 2841
+    },
+    {
+      "path": "dev/veleboks/scripts/check_rectangular_muon.py",
+      "sha256": "08958d6f39e023cecfe14a7681354684fd770943dc8c957b57b7d4a73b6f27c7",
+      "bytes": 8040
+    },
+    {
+      "path": "dev/veleboks/scripts/collect_hypotheses.py",
+      "sha256": "db28b040c558350ea7a611025ce350161c4242a87bf0892f194655d80e594785",
+      "bytes": 6255
+    },
+    {
+      "path": "dev/veleboks/scripts/collect_operation_tuning.py",
+      "sha256": "1ac30c8302816edca672a0306512ba2f2db63a0c7836ff8a9d2b4e2bbd1e10c5",
+      "bytes": 5438
+    },
+    {
+      "path": "dev/veleboks/scripts/gpu_queue.py",
+      "sha256": "6ecea6baf15f7398a867ab33cc2ccefc6fc69e3502a23b25875bb12927744dd2",
+      "bytes": 6165
+    },
+    {
+      "path": "dev/veleboks/scripts/gpu_queue_worker.py",
+      "sha256": "f456cd87ff0249344bb70b1981bfd06c352ceb19ca62c2ae31b0fa361943effa",
+      "bytes": 3248
+    },
+    {
+      "path": "dev/veleboks/scripts/gpu_run.py",
+      "sha256": "75ef9fc14c26e69483b8597d6e9a989d41e7333536a780f46444510b8e0bb689",
+      "bytes": 11233
+    },
+    {
+      "path": "dev/veleboks/scripts/hypothesis_entry.py",
+      "sha256": "3105163c2a562e323c8ab5a899131cacc31543375d4149693fb78b9cfb99d7f2",
+      "bytes": 2424
+    },
+    {
+      "path": "dev/veleboks/scripts/hypothesis_suite.py",
+      "sha256": "fed32e90333f6e49e23378bb19e6afc12bc690383631c8e179a2e8fc0cb8afb8",
+      "bytes": 7256
+    },
+    {
+      "path": "docker/Dockerfile",
+      "sha256": "86d0b68e28b9a5fe939b60c43bbb64039f6b1b3f4b7007933c30c558363bd17c",
+      "bytes": 3430
+    },
+    {
+      "path": "docker/build.sh",
+      "sha256": "3d869bc91ef8369ab7da5ef19bf11894eb3b45257f92380d68a0445940a2b295",
+      "bytes": 1138
+    },
+    {
+      "path": "docker/entrypoint.sh",
+      "sha256": "08874c8a43e67a9351b9ef6fbb1942f91065e9ab3bb89d8f0d095382084dc7ed",
+      "bytes": 414
+    },
+    {
+      "path": "docker/requirements-dev.txt",
+      "sha256": "29f11e61ffa3b636e24d84dc86a6af53cf20334ea4f4d31fe4b7c035f97a3817",
+      "bytes": 353
+    },
+    {
+      "path": "docker/requirements.txt",
+      "sha256": "8077f38190b99d2c304d1df56b18209ccfb11f8b6991cc7e227870ad1da886f3",
+      "bytes": 280
+    },
+    {
+      "path": "docker/run.sh",
+      "sha256": "9fa959a562b2351d74f5fc54cb6867863c911d5898440724ca229bb4ba789416",
+      "bytes": 1600
+    },
+    {
+      "path": "examples/tabpack.py",
+      "sha256": "4786925656f6eeb98ed6beaa992088378b267f88687bd860d31958bb0354eb83",
+      "bytes": 24940
+    },
+    {
+      "path": "examples/tabpack_sklearn.ipynb",
+      "sha256": "910258ae2efcb2de304d67b0c32852f4a9fddcab505441aad466a256cea2acbb",
+      "bytes": 31045
+    },
+    {
+      "path": "prek.toml",
+      "sha256": "e9a37b70782338edfc85c5a1f94b80def87882b697f61281b86d98375b74637b",
+      "bytes": 2379
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "75d57dc9a1af4258ee9031a22d14a68ead44c7adb701ac278f2d5793514491e7",
+      "bytes": 1981
+    },
+    {
+      "path": "src/tabpackage/__init__.py",
+      "sha256": "78fc739fe0fc38c553238bd2cf0b71bca3813c9d8f429d5c06b6619e3437b48d",
+      "bytes": 591
+    },
+    {
+      "path": "src/tabpackage/_instrument.py",
+      "sha256": "bff738d3c783fc36252feb171bb4e3fec524e3446666f4ceba4229e835030b15",
+      "bytes": 1502
+    },
+    {
+      "path": "src/tabpackage/_muon_grouped.py",
+      "sha256": "dcdcedf4234ecb68c39efb4dde3e8137e7cc23ce0119c379f5a3eedc6d77e564",
+      "bytes": 4471
+    },
+    {
+      "path": "src/tabpackage/_training.py",
+      "sha256": "c07b0140ffd84c61a193d617b28983d4df8a73ca8055d8ec5b67caba8105ede1",
+      "bytes": 130538
+    },
+    {
+      "path": "src/tabpackage/csrc/muon_grouped.cpp",
+      "sha256": "6f2cd35fc588cf6789d303ec76abec3de06ef37d3f6096694ca81c69e9a66c96",
+      "bytes": 10992
+    },
+    {
+      "path": "src/tabpackage/ensemble.py",
+      "sha256": "bdf895a0a124612febf000c93e919428a5560db971634393bf427600e2042134",
+      "bytes": 10743
+    },
+    {
+      "path": "src/tabpackage/metrics.py",
+      "sha256": "666b47b78860d0fde739279a12d511fe22e7710cc340195b658a31da6c0ce51d",
+      "bytes": 10235
+    },
+    {
+      "path": "src/tabpackage/nn.py",
+      "sha256": "a3ecbf400066b3dc381b4635bdcea7ec9a2c647cd8859be95ec6d2ca85a345e5",
+      "bytes": 78937
+    },
+    {
+      "path": "src/tabpackage/optim.py",
+      "sha256": "de8cd0af4e1ffa853f5ee9e72149aacef0352008411b91c099b7edde9f1cb45e",
+      "bytes": 40826
+    },
+    {
+      "path": "src/tabpackage/sklearn/__init__.py",
+      "sha256": "59262bf71c2f3c84a45d10febfdb6b4af0bd74fc734783d01d2f6318a1f196c1",
+      "bytes": 467
+    },
+    {
+      "path": "src/tabpackage/sklearn/_config.py",
+      "sha256": "64e445118de08777175d42011d7c80b6c61e537ff717bb1e530a3a1c12faeeca",
+      "bytes": 18974
+    },
+    {
+      "path": "src/tabpackage/sklearn/_data.py",
+      "sha256": "6b47fedf4e34ca5c16801a7a5b7b77d56a42e86d16a36b8553d1ce6bcd4eead2",
+      "bytes": 11173
+    },
+    {
+      "path": "src/tabpackage/sklearn/_estimators.py",
+      "sha256": "b707ad2545817ab9aa2b7f411cfe775856a58055c80d807b940316721888de0b",
+      "bytes": 47732
+    },
+    {
+      "path": "src/tabpackage/utils/__init__.py",
+      "sha256": "a36ace9d79adc5f518541295e8d043ceb30a663a667a6c6b25fb670766dc74c5",
+      "bytes": 33
+    },
+    {
+      "path": "src/tabpackage/utils/torch.py",
+      "sha256": "e6f893902ccde15e2878ae4aabc2d59d5a85f5aad91597c8fb5aba45215fb83b",
+      "bytes": 5526
+    },
+    {
+      "path": "tests/test_muon_review.py",
+      "sha256": "fb69c854652392d4b527cbda1f2ef05764e8b41592ffb1c4cb7823a145ad6681",
+      "bytes": 4992
+    },
+    {
+      "path": "uv.lock",
+      "sha256": "24f1de3bde4c47794098e93651bb3b885fa9314b4573987944c36017214ec131",
+      "bytes": 401148
+    }
+  ]
+}

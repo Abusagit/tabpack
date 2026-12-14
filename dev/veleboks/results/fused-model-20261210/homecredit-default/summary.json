@@ -1,0 +1,121 @@
+{
+  "case": "fused_model",
+  "module": "",
+  "config_sha256": "47d57b7205d2ab6a8ea105596ccc9f9b9004a2b6cbbf9ee727b58b4b9ec8703c",
+  "config": {
+    "name": "homecredit-default-diverse-embeddings",
+    "seed": 0,
+    "n_models": 16,
+    "max_ensemble_size": 32,
+    "widths": [
+      64,
+      128,
+      256,
+      384,
+      512
+    ],
+    "depth_min": 1,
+    "depth_max": 4,
+    "dropout_max": 0.5,
+    "adamw_lr": [
+      0.0001,
+      0.005
+    ],
+    "muon_lr": [
+      0.001,
+      0.1
+    ],
+    "weight_decay": [
+      0.001,
+      1.0
+    ],
+    "batch_size": 256,
+    "max_epochs": null,
+    "inference_batch_size": 256,
+    "model_patience": 16,
+    "ensemble_patience": 32,
+    "profile_epoch": 3,
+    "dataset": "homecredit-default",
+    "embedding_dims": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "init_scale": [
+      0.001,
+      20.0
+    ],
+    "autocast": "bfloat16",
+    "use_paper_cache": false,
+    "use_cublas_muon": true,
+    "muon_skip_zero_updates": false,
+    "data_root": "/home/skobeleviv/tabpack-data/tabred-v0.1.2"
+  },
+  "environment": {
+    "python": "3.12.9",
+    "torch": "2.14.0+cu126",
+    "cuda_runtime": "12.6",
+    "triton": "3.8.0",
+    "gpu": "NVIDIA RTX A4000",
+    "compute_capability": "8.6",
+    "gpu_uuid": "53eaee12-1803-f8da-7399-ccdbfda91a18",
+    "host": "beleriand"
+  },
+  "protocol": {
+    "order": [
+      "baseline",
+      "fused_model",
+      "fused_model",
+      "baseline"
+    ],
+    "wait": 20,
+    "warmup": 3,
+    "active": 40,
+    "epoch": 1,
+    "training": "unmodified common.run",
+    "primary": "synchronized active-window wall ms/step"
+  },
+  "reports": [
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/homecredit-default/0-baseline/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/homecredit-default/1-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/homecredit-default/2-fused_model/report.json",
+    "/home/skobeleviv/tabpack-runs/20261210T152158Z-298a0d7d/output/homecredit-default/3-baseline/report.json"
+  ],
+  "baseline": {
+    "wall_ms": 115.4219128889963,
+    "phase_sum_ms": 115.40324622576009,
+    "peak_mib": 5435.052734375,
+    "wall_windows_ms": [
+      115.35322882700711,
+      115.49059695098549
+    ],
+    "phases_ms": {
+      "gather": 0.0896747998893261,
+      "forward": 17.074368834495544,
+      "loss": 0.01675920009147376,
+      "backward": 34.924490451812744,
+      "optimizer": 63.29657053947449,
+      "zero_grad": 0.0013823999965097756
+    }
+  },
+  "candidate": {
+    "wall_ms": 85.01268425607122,
+    "phase_sum_ms": 84.99543798344675,
+    "peak_mib": 5150.04833984375,
+    "wall_windows_ms": [
+      85.0481171044521,
+      84.97725140769035
+    ],
+    "phases_ms": {
+      "gather": 0.08989520026370883,
+      "forward": 6.818945175409317,
+      "loss": 0.017216000193729996,
+      "backward": 14.739495944976806,
+      "optimizer": 63.328452062606814,
+      "zero_grad": 0.0014335999963805079
+    }
+  },
+  "wall_reduction_percent": 26.346148553412274,
+  "forward_reduction_percent": 60.06326651657587
+}

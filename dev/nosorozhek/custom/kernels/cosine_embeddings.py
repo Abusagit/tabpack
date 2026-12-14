@@ -125,6 +125,7 @@ def _backward(
     NUM_BATCH_TILES: tl.constexpr,
     BATCH_TILE_SIZE: tl.constexpr,
     EMBEDDING_BLOCK_SIZE: tl.constexpr,
+    NEED_INPUT_GRAD: tl.constexpr,
 ):
     model_feature_idx, batch_tile_idx = (tl.program_id(0), tl.program_id(1))
     model_idx, feature_idx = (
@@ -182,62 +183,67 @@ def _backward(
     scaled_phase_grads = tl.where(
         embedding_channels[None, :] > 0, scaled_phase_grads, 0
     )
-    raw_input_grads = tl.sum(
-        tl.where(embedding_channels[None, :] == 0, embedding_grads, 0), 1
-    ).to(input_ptr.dtype.element_ty)
-    cosine_input_grads = tl.sum(scaled_phase_grads * frequencies[None, :], 1).to(
-        input_ptr.dtype.element_ty
-    )
-    input_grads = raw_input_grads + cosine_input_grads
-    tl.store(
-        input_grad_ptr
-        + (model_idx * BATCH_SIZE + batch_indices) * NUM_FEATURES
-        + feature_idx,
-        input_grads,
-        batch_indices < BATCH_SIZE,
-    )
+    if NEED_INPUT_GRAD:
+        raw_input_grads = tl.sum(
+            tl.where(embedding_channels[None, :] == 0, embedding_grads, 0), 1
+        ).to(input_ptr.dtype.element_ty)
+        cosine_input_grads = tl.sum(scaled_phase_grads * frequencies[None, :], 1).to(
+            input_ptr.dtype.element_ty
+        )
+        input_grads = raw_input_grads + cosine_input_grads
+        tl.store(
+            input_grad_ptr
+            + (model_idx * BATCH_SIZE + batch_indices) * NUM_FEATURES
+            + feature_idx,
+            input_grads,
+            batch_indices < BATCH_SIZE,
+        )
     partial_group_stride = tl.num_programs(0) * NUM_BATCH_TILES * MAX_EMBEDDING_SIZE
     partial_offsets = (
         partial_grads_ptr
         + (model_feature_idx * NUM_BATCH_TILES + batch_tile_idx) * MAX_EMBEDDING_SIZE
         + embedding_channels
     )
+    active_channels = embedding_channels < embedding_size
     tl.store(
         partial_offsets,
         tl.sum(scaled_phase_grads * feature_values[:, None], 0),
-        embedding_channels < MAX_EMBEDDING_SIZE,
+        active_channels,
     )
     tl.store(
         partial_offsets + partial_group_stride,
         tl.sum(scaled_phase_grads, 0),
-        embedding_channels < MAX_EMBEDDING_SIZE,
+        active_channels,
     )
     tl.store(
         partial_offsets + 2 * partial_group_stride,
         tl.sum(output_grads * embedding_values, 0),
-        embedding_channels < MAX_EMBEDDING_SIZE,
+        active_channels,
     )
     tl.store(
         partial_offsets + 3 * partial_group_stride,
         tl.sum(output_grads, 0),
-        embedding_channels < MAX_EMBEDDING_SIZE,
+        active_channels,
     )
 
 
 @triton.jit
 def _reduce(
     partial_grads_ptr,
+    embedding_sizes_ptr,
     frequency_grad_ptr,
     phase_grad_ptr,
     affine_scale_grad_ptr,
     affine_shift_grad_ptr,
     MAX_EMBEDDING_SIZE: tl.constexpr,
     NUM_BATCH_TILES: tl.constexpr,
+    NUM_FEATURES: tl.constexpr,
     NUM_MODEL_FEATURES: tl.constexpr,
     BATCH_TILE_BLOCK_SIZE: tl.constexpr,
     EMBEDDING_BLOCK_SIZE: tl.constexpr,
 ):
     model_feature_idx = tl.program_id(0)
+    embedding_size = tl.load(embedding_sizes_ptr + model_feature_idx // NUM_FEATURES)
     batch_tile_indices, embedding_channels = (
         tl.arange(0, BATCH_TILE_BLOCK_SIZE),
         tl.arange(0, EMBEDDING_BLOCK_SIZE),
@@ -246,7 +252,7 @@ def _reduce(
         model_feature_idx * NUM_BATCH_TILES + batch_tile_indices[:, None]
     ) * MAX_EMBEDDING_SIZE + embedding_channels[None, :]
     partial_mask = (batch_tile_indices[:, None] < NUM_BATCH_TILES) & (
-        embedding_channels[None, :] < MAX_EMBEDDING_SIZE
+        embedding_channels[None, :] < embedding_size
     )
     partial_group_stride = NUM_MODEL_FEATURES * NUM_BATCH_TILES * MAX_EMBEDDING_SIZE
     frequency_grads = tl.sum(
@@ -382,6 +388,7 @@ class _CompactCosine(torch.autograd.Function):
             affine_scales.shape[-1],
             ctx.categorical_width,
         )
+        needs_input_grad = ctx.needs_input_grad[0]
         output_grads = grad_output.contiguous()
         if not batch_size or not num_features:
             categorical_grads = (
@@ -390,7 +397,7 @@ class _CompactCosine(torch.autograd.Function):
                 else None
             )
             return (
-                torch.zeros_like(inputs),
+                torch.zeros_like(inputs) if needs_input_grad else None,
                 torch.zeros_like(frequencies),
                 torch.zeros_like(phases),
                 torch.zeros_like(affine_scales),
@@ -398,8 +405,10 @@ class _CompactCosine(torch.autograd.Function):
                 None,
                 categorical_grads,
             )
-        input_grads = torch.empty(
-            inputs.shape, device=inputs.device, dtype=inputs.dtype
+        input_grads = (
+            torch.empty(inputs.shape, device=inputs.device, dtype=inputs.dtype)
+            if needs_input_grad
+            else None
         )
         frequency_grads, phase_grads, affine_scale_grads, affine_shift_grads = (
             torch.empty_like(parameter)
@@ -429,16 +438,19 @@ class _CompactCosine(torch.autograd.Function):
             num_batch_tiles,
             batch_tile_size,
             triton.next_power_of_2(max_embedding_size),
+            NEED_INPUT_GRAD=needs_input_grad,
             enable_fp_fusion=False,
         )
         _reduce[pack_size * num_features,](
             partial_grads,
+            embedding_sizes,
             frequency_grads,
             phase_grads,
             affine_scale_grads,
             affine_shift_grads,
             max_embedding_size,
             num_batch_tiles,
+            num_features,
             pack_size * num_features,
             triton.next_power_of_2(num_batch_tiles),
             triton.next_power_of_2(max_embedding_size),

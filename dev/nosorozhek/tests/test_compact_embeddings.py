@@ -147,7 +147,7 @@ def test_embedding_layout_changes(device, mutation):
     ).to(device)
     randomize(custom)
     source = torch.randn(3, 7, 2, device=device)
-    custom(source).sum().backward()
+    custom(source, flat=True).sum().backward()
     idx = torch.tensor([0], device=device)
     if mutation == 'replace':
         custom.replace(pack_idx=idx, d_embedding=[6])
@@ -166,7 +166,7 @@ def test_embedding_layout_changes(device, mutation):
     )
     with context:
         x = torch.randn(custom.pack_size, 7, 2, device=device)
-        actual = custom(x).flatten(-2)
+        actual = custom(x, flat=True)
         torch.testing.assert_close(
             actual, reference_compact(custom, x), rtol=2e-4, atol=2e-5
         )
@@ -181,7 +181,7 @@ def test_embedding_indexed(device):
     idx = torch.tensor([-1, 0, -1], device=device)
     x = torch.randn(3, 11, 2, device=device, requires_grad=True)
     expected = reference_compact(module, x, pack_idx=idx)
-    actual = module(x, idx).flatten(-2)
+    actual = module(x, idx, flat=True)
     torch.testing.assert_close(actual, expected, rtol=2e-4, atol=2e-5)
     gp = torch.randn_like(actual)
     params = [x, *module.parameters()]
@@ -189,6 +189,36 @@ def test_embedding_indexed(device):
     actual_grads = torch.autograd.grad(actual, params, gp)
     for value, reference in zip(actual_grads, reference_grads):
         torch.testing.assert_close(value, reference, rtol=3e-4, atol=3e-4)
+
+
+def test_embedding_preserves_feature_axis():
+    module = TritonCosineEmbeddingsPack(
+        2, [2, 4], init_scale=1.0, pack_size=2
+    )
+    randomize(module)
+    x = torch.randn(2, 7, 2)
+    actual = module(x)
+    expected = nn.CosineEmbeddingsPack.forward(module, x)
+    torch.testing.assert_close(actual[0, :, 1, :2], expected[0, :, 1, :2])
+    torch.testing.assert_close(actual, expected)
+
+
+def test_embedding_backward_without_input_gradient(device):
+    module = TritonCosineEmbeddingsPack(
+        2, [2, 5], init_scale=1.0, pack_size=2
+    ).to(device)
+    randomize(module)
+    x = torch.randn(2, 41, 2, device=device)
+    expected = reference_compact(module, x)
+    actual = module(x, flat=True)
+    upstream = torch.randn_like(actual)
+    parameters = tuple(module.parameters())
+    for result, reference in zip(
+        torch.autograd.grad(actual, parameters, upstream),
+        torch.autograd.grad(expected, parameters, upstream),
+        strict=True,
+    ):
+        torch.testing.assert_close(result, reference, rtol=3e-4, atol=3e-4)
 
 
 def make_models(
@@ -215,19 +245,67 @@ def make_models(
     with monkeypatch.context() as patch:
         patch.setattr(nn, 'LinearPack', linear_type)
         custom = CompactTabPack(**kwargs).to(device)
-    custom.load_state_dict(original.state_dict())
-    # Map the whole first-layer matrix by a column permutation, including padding.
+    custom.load_state_dict(original.state_dict(), embedding_layout='stock')
     permutations = []
     for size in [2, 4]:
         active = [f * 4 + e for f in range(2) for e in range(size)] + list(range(8, 13))
         permutation = active + [i for i in range(13) if i not in active]
         permutations.append(permutation)
-    with torch.no_grad():
-        for i, perm in enumerate(permutations):
-            custom.backbone.blocks[0].linear.weight[i].copy_(
-                original.backbone.blocks[0].linear.weight[i][:, perm]
-            )
     return original, custom, permutations
+
+
+def test_checkpoint_load_requires_known_layout(monkeypatch):
+    original, custom, perms = make_models('cpu', monkeypatch)
+    stock = original.state_dict()
+    weight_key = 'backbone.blocks.0.linear.weight'
+    expected = torch.stack(
+        [stock[weight_key][i][:, perm] for i, perm in enumerate(perms)]
+    )
+    with pytest.raises(RuntimeError, match='embedding_layout'):
+        custom.load_state_dict(stock, strict=False)
+    torch.testing.assert_close(custom.state_dict()[weight_key], expected)
+
+    saved = {name: value.clone() for name, value in custom.state_dict().items()}
+    with torch.no_grad():
+        custom.backbone.blocks[0].linear.weight.zero_()
+    custom.load_state_dict(saved)
+    torch.testing.assert_close(custom.state_dict()[weight_key], expected)
+    with pytest.raises(ValueError, match='already uses the compact'):
+        custom.load_state_dict(saved, embedding_layout='stock')
+
+    del saved['_compact_embedding_layout']
+    with torch.no_grad():
+        custom.backbone.blocks[0].linear.weight.zero_()
+    custom.load_state_dict(saved, embedding_layout='compact')
+    torch.testing.assert_close(custom.state_dict()[weight_key], expected)
+
+
+def test_checkpoint_uses_registered_module_paths(monkeypatch):
+    original, custom, perms = make_models('cpu', monkeypatch)
+    for model in (original, custom):
+        for parent, old_name, new_name in (
+            (model, 'num_module', 'embeddings'),
+            (model.backbone.blocks[0], 'linear', 'projection'),
+        ):
+            child = getattr(parent, old_name)
+            delattr(parent, old_name)
+            parent.add_module(new_name, child)
+            object.__setattr__(parent, old_name, child)
+
+    stock = original.state_dict()
+    container = torch.nn.ModuleDict({'model': custom})
+    with pytest.raises(RuntimeError, match='embedding_layout'):
+        container.load_state_dict(
+            {f'model.{key}': value for key, value in stock.items()}, strict=False
+        )
+
+    custom.num_module.d_embedding[0] = 3
+    custom.load_state_dict(stock, embedding_layout='stock')
+    weight_key = 'backbone.blocks.0.projection.weight'
+    expected = torch.stack(
+        [stock[weight_key][i][:, perm] for i, perm in enumerate(perms)]
+    )
+    torch.testing.assert_close(custom.state_dict()[weight_key], expected)
 
 
 @pytest.mark.parametrize('linear_type', [TritonGroupedLinearPack, TritonCOOLinearPack])
@@ -375,7 +453,7 @@ def test_rejects_reduced_parameters(device, dtype):
     )
     x = torch.randn(2, 7, 2, device=device)
     with pytest.raises(TypeError, match='parameters must be FP32'):
-        custom(x)
+        custom(x, flat=True)
 
 
 @pytest.mark.parametrize('operand', ['x', 'cat'])
@@ -397,7 +475,7 @@ def test_rejects_unsupported_inputs(device, operand, dtype):
 def test_rejects_cpu_inputs():
     custom = TritonCosineEmbeddingsPack(2, [1, 3], init_scale=1.0, pack_size=2)
     with pytest.raises(ValueError, match='same CUDA device'):
-        custom(torch.randn(2, 7, 2))
+        custom(torch.randn(2, 7, 2), flat=True)
 
 
 @pytest.mark.parametrize('batch,features', [(0, 2), (7, 0), (0, 0)])

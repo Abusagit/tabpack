@@ -13,6 +13,18 @@ from .utils import resolve_cosine_dtypes
 TWO_PI = tl.constexpr(2 * math.pi)
 
 
+@triton.autotune(
+    configs=[
+        triton.Config({'BLOCK_SIZE': size}, num_warps=warps)
+        for size, warps in ((128, 4), (256, 4), (512, 4), (1024, 8))
+    ],
+    key=[
+        'BATCH_SIZE', 'NUM_FEATURES', 'MAX_EMBEDDING_SIZE', 'CATEGORICAL_WIDTH',
+        'INPUT_MODEL_STRIDE', 'INPUT_BATCH_STRIDE', 'INPUT_FEATURE_STRIDE',
+        'CATEGORICAL_MODEL_STRIDE', 'CATEGORICAL_BATCH_STRIDE',
+        'CATEGORICAL_CHANNEL_STRIDE',
+    ],
+)
 @triton.jit
 def _forward(
     input_ptr,
@@ -105,6 +117,14 @@ def _forward(
     )
 
 
+@triton.autotune(
+    configs=[triton.Config({}, num_warps=warps) for warps in (2, 4, 8)],
+    key=[
+        'BATCH_SIZE', 'NUM_FEATURES', 'MAX_EMBEDDING_SIZE', 'CATEGORICAL_WIDTH',
+        'INPUT_MODEL_STRIDE', 'INPUT_BATCH_STRIDE', 'INPUT_FEATURE_STRIDE',
+        'BATCH_TILE_SIZE', 'EMBEDDING_BLOCK_SIZE', 'NEED_INPUT_GRAD',
+    ],
+)
 @triton.jit
 def _backward(
     input_ptr,
@@ -227,6 +247,10 @@ def _backward(
     )
 
 
+@triton.autotune(
+    configs=[triton.Config({}, num_warps=warps) for warps in (2, 4, 8)],
+    key=['MAX_EMBEDDING_SIZE', 'NUM_BATCH_TILES', 'NUM_FEATURES', 'NUM_MODEL_FEATURES'],
+)
 @triton.jit
 def _reduce(
     partial_grads_ptr,
@@ -347,14 +371,17 @@ class _CompactCosine(torch.autograd.Function):
             dtype=output_dtype,
         )
         if batch_size and num_features:
-            _forward[
-                pack_size,
-                triton.cdiv(
-                    batch_size
-                    * (num_features * max_embedding_size + categorical_width),
-                    256,
-                ),
-            ](
+            def grid(meta):
+                return (
+                    pack_size,
+                    triton.cdiv(
+                        batch_size * (num_features * max_embedding_size
+                                      + categorical_width),
+                        meta['BLOCK_SIZE'],
+                    ),
+                )
+
+            _forward[grid](
                 inputs,
                 frequencies,
                 phases,
@@ -369,7 +396,6 @@ class _CompactCosine(torch.autograd.Function):
                 categorical_width,
                 *inputs.stride(),
                 *categorical_inputs.stride(),
-                BLOCK_SIZE=256,
                 enable_fp_fusion=False,
             )
         elif not num_features:

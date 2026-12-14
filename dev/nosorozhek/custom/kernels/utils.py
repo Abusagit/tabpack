@@ -5,6 +5,15 @@ import triton
 import triton.language as tl
 
 
+# M/N tiles belong to cached prefix/COO layouts; tune K and launch options.
+GEMM_CONFIGS = [
+    triton.Config({'BLOCK_K': block_k}, num_warps=warps, num_stages=stages)
+    for block_k, warps, stages in (
+        (32, 4, 2), (64, 4, 2), (64, 4, 3), (128, 4, 2), (64, 8, 2)
+    )
+]
+
+
 def resolve_matmul_dtypes(
     lhs: torch.Tensor, rhs: torch.Tensor, *, autocast: bool = False
 ) -> tuple[torch.dtype, tl.dtype, str]:

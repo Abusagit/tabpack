@@ -89,9 +89,18 @@ a different torch or CUDA build aren't directly comparable: say which one you us
 | any, with `"data": "path.npz"` | one `.npz` with `<split>.x_num`, `<split>.x_cat`, `<split>.y` arrays (e.g. written by `dev/nosorozhek/scripts/prepare_tabred.py`); preprocessed like raw TabReD |
 | `synthetic` | generated on the fly; size is set in the config's `synthetic` block |
 | `california-sklearn` | downloaded automatically by scikit-learn into `data/california-sklearn/` on first use |
-| TabReD: `maps-routing`, `homecredit-default`, `cooking-time`, `delivery-eta`, `ecom-offers`, `homesite-insurance`, `sberbank-housing`, `weather` | `data/tabred/<name>/` as downloaded below: `x_num.npy`, `x_bin.npy`, `x_cat.npy`, `y.npy`, `info.json`, `splits/default/{train,val,test}.npy`. For `maps-routing` and `homecredit-default`, a paper-recipe cache in `.cache/maps-routing-paper/` or `.cache/homecredit-paper/` (from `dev/pepilica/scripts/preprocess_maps_paper.py`) takes priority |
+| TabReD: `maps-routing`, `homecredit-default`, `cooking-time`, `delivery-eta`, `ecom-offers`, `homesite-insurance`, `sberbank-housing`, `weather` | `data/tabred/<name>/` as downloaded below: `x_num.npy`, `x_bin.npy`, `x_cat.npy`, `y.npy`, `info.json`, `splits/default/{train,val,test}.npy`. For `maps-routing` and `homecredit-default`, a paper-recipe cache in `.cache/maps-routing-paper/` or `.cache/homecredit-paper/` takes priority when compatible |
 
 Data is looked up in `data/` at the repo root (gitignored), then `.cache/data/`; a config can set `"data_root"` to use another directory.
+
+Paper-cache lookup is enabled by default. Its `metadata.json` must record the
+source `dataset`, preprocessing `seed` and `data_root` (the root containing
+`tabred/<dataset>` or `<dataset>`). These must match the run, including an explicit
+`task_type` when supplied. All three splits must have labels and the declared
+feature shapes. Legacy caches without source metadata and incomplete or
+incompatible caches fall back to standard TabReD loading. Model widths, batch
+size and optimizer settings do not affect eligibility. Set `use_paper_cache`
+to `false` to skip this lookup.
 
 **Preprocessed cache.** Preprocessing a TabReD dataset takes up to ~80 s (Maps Routing).
 The first run caches the result in `data/preprocessed/<name>-seed<seed>.npz` (plus a
@@ -189,7 +198,7 @@ optimizer steps. The first two steps are the wait period, the next three warm up
 the profiler, and the last ten contribute to the phase timings.
 
 ```bash
-bash docker/run.sh python -m common.run common/configs/california_diverse_768.json \
+bash docker/run.sh python -m common.run common/configs/california_1024.json \
     --mode train --profile timing --num-steps 15 --wait 2 --warmup 3 --steps 10 \
     --out .cache/california-phase
 ```
@@ -206,7 +215,7 @@ Keep the phase run separate because layer hooks add overhead, especially with
 compilation.
 
 ```bash
-bash docker/run.sh python -m common.run common/configs/california_diverse_768.json \
+bash docker/run.sh python -m common.run common/configs/california_1024.json \
     --mode train --profile timing --num-steps 15 --wait 2 --warmup 3 --steps 10 \
     --layer-timings --out .cache/california-layers
 ```
@@ -267,9 +276,102 @@ batches (one pass with `--steps 0`). `report.json` records the `max_epochs` used
 |---|---|---|
 | `none` | plain run, no hooks | `report.json` (wall time, peak memory) |
 | `timing` (default) | CUDA events around each phase | `report.json → train_profile.phase_ms` (median, mean and total ms per phase) |
-| `torch` | `torch.profiler` with `tabpack/<phase>` ranges | `trace.json` (open in https://perfetto.dev or `chrome://tracing`), `operators.txt`, `trace-summary.json` (kernels per phase) |
-| `memory` | peak allocated memory per phase (synchronises, so don't use it for timing) | `report.json → phase_memory_mib` |
+| `torch` | `torch.profiler` with `tabpack/<phase>` ranges | `trace.json` (open in https://perfetto.dev), `operators.txt`, `operator-memory.csv` with memory tracking on, and `trace-summary.json` if the optional summary helper is available |
+| `memory` | Allocator samples per step and phase. Synchronizes CUDA, so time separately. | `phase_memory_mib` and `memory_samples_mib` under `train_profile` or `infer_profile` in `report.json` |
 | `nvtx` | NVTX `tabpack.<phase>` ranges plus `cudaProfilerStart/Stop` around the window (or, with `--capture-phase P`, around phase P only); use it under nsys or ncu (see below) | whatever nsys or ncu writes |
+
+### Backbone padding and training memory
+
+Use the same config and schedule for two separate runs. Run from the repository
+root on a CUDA machine with the dependencies installed.
+
+```bash
+for profile in timing memory; do
+    python -m common.run common/configs/homecredit_1024.json \
+        --profile "$profile" --sparsity --epoch 1 --warmup 3 --steps 10 \
+        --stop-after-profile --out ".cache/homecredit_1024-$profile"
+done
+```
+
+`--sparsity` samples the live pack at the first recorded training step in each
+profiled epoch. Reading the shape buffers synchronizes CUDA before the phase
+events, so leave this flag off for clean wall-clock measurements. Each entry
+in `train_profile.backbone_sparsity` reports a one-based epoch, zero-based
+training step, pack size, per-block values and totals. For each measure,
+`padding_fraction` is `1 - active / capacity` or null for zero capacity.
+
+| Measure | Padded reference |
+|---|---|
+| `weights` | All physical backbone linear weight slots, including unused depths |
+| `gemm_macs_per_row` | Forward multiply-accumulates per batch row. Indexed execution skips members past their last block. Dense execution includes all members. |
+| `muon_macs_per_iteration` | One standard Newton–Schulz iteration on all padded matrices. A matrix with short side m and long side n costs 2m²n + m³ multiply-accumulates. |
+
+These are structural estimates. They exclude biases, embedding parameters and
+the output head. Logical input counts include interleaved feature columns.
+Grouped kernels and CUDA Graph replay may execute different work.
+
+#### Plot speed against sparsity
+
+Use Matplotlib and completed timing windows with one sparsity sample per report.
+For example, vary the width distribution while keeping the dataset, batch size,
+GPU and schedule fixed.
+
+```bash
+for config in homecredit homecredit_1024; do
+    python -m common.run "common/configs/$config.json" --profile timing \
+        --sparsity --epoch 1 --warmup 3 --steps 10 --stop-after-profile \
+        --out ".cache/$config-timing"
+done
+python -m common.plot_sparsity --phase total --out .cache/speed.png \
+    --report .cache/homecredit-timing/report.json .cache/homecredit_1024-timing/report.json
+```
+
+`--phase total` plots steps/s against weight padding. It divides 1,000 by the
+sum of mean times in ms for the six training phases, excluding evaluation and
+time between phases. For mean ms per step, use `forward` or `backward` against
+forward GEMM padding, or `optimizer` against standard Muon padding.
+
+For speedups, repeat `--pair` with matched baseline and candidate reports from
+the same GPU. Each point uses the ratio of phase medians, or the ratio of
+summed phase means for `total`.
+
+```bash
+python -m common.plot_sparsity --phase optimizer --out .cache/speedup.png \
+    --pair .cache/homecredit_1024-timing/report.json .cache/homecredit-grouped/report.json
+```
+
+#### Locate memory spikes
+
+`train_peak_allocated_mib` and `train_peak_reserved_mib` cover the entire
+training call, including steps outside the profiling window. The memory
+profile reports per-phase peaks in `max_peak` and `max_reserved_peak`.
+`memory_samples_mib` lists each completed phase in order with epoch, step,
+cycle, allocated and reserved MiB before, at peak and after, inactive split
+MiB after the phase, and the number of allocation retries during the phase.
+Reserved memory includes cached blocks. A large gap alone does not establish
+fragmentation or a CUDA Graph leak.
+
+If training raises a CUDA out-of-memory error, the runner attempts to write
+`oom.json` in the output directory before propagating the exception. It includes
+the exception, Python traceback, allocator counters and last observed phase
+when available. Counters collected after the error may reflect freed tensors.
+In memory mode, check `failed_epoch`, `failed_step` (zero-based), `failed_phase`
+and `recent_memory_samples_mib` (up to 12 completed phases). Failures between
+phases have no assigned phase. The diagnostic covers training only.
+
+To find the operators behind a spike, trace a short window.
+
+```bash
+python -m common.run common/configs/homecredit_1024.json --profile torch \
+    --epoch 1 --warmup 1 --steps 2 --stop-after-profile --out .cache/homecredit-torch
+```
+
+`operator-memory.csv` lists operators with nonzero net device memory changes
+in bytes, excluding nested operations. It includes start and end times in µs
+and, when available, the profiler step, phase and enclosing operator. Use
+`trace.json` for individual allocations, frees and source stacks. Repeated
+cycles produce `operator-memory-0.csv`, `operator-memory-1.csv` and so on.
+`--no-torch-profile-memory` disables the memory events and CSV.
 
 ### Phases
 
@@ -365,18 +467,30 @@ A config is a JSON file with these fields:
 
 Copy an existing config and change it; don't add command-line flags.
 
-| config | dataset | what | from |
-|---|---|---|---|
-| `synthetic_small` | synthetic | tiny, about 10 s | common |
-| `synthetic_hetero_1024` | synthetic | 64 members, widths 64–1024 | common |
-| `california` | `california-sklearn` | 64 members, widths 32–512, embeddings | `dev/pepilica` (same hyperparameters as PR #2's `diverse_california`) |
-| `california_diverse_768` | `california-sklearn` | 64 members, widths 32–768, embeddings | PR #1 |
-| `california_diverse_compile` | `california-sklearn` | `california` hyperparameters, `compile_model: true` | PR #2 |
-| `california_paper_uniform384` | `california-sklearn` | paper setup: uniform width 384, depth 1–3 | PR #2 |
-| `california_paper_uniform384_compile` | `california-sklearn` | the same, `compile_model: true` | PR #2 |
-| `maps_routing`, `maps_routing_1024` | `maps-routing` | 64 members, widths 64–512 / 64–1024 | `dev/pepilica` |
-| `maps_routing_small` | `maps-routing` | quick: 8 members, widths 32–128, 3 epochs | PR #1 |
-| `homecredit` | `homecredit-default` | `maps_routing` setup on Homecredit | `dev/pepilica` |
+The shared benchmark suite has two configs per real dataset. Pass either JSON file
+from `common/configs/` to `python -m common.run`.
+
+| Dataset | Default hidden widths | Heterogeneous hidden widths |
+|---|---|---|
+| California Housing | `california.json` | `california_1024.json` |
+| TabReD Maps-Routing | `maps_routing.json` | `maps_routing_1024.json` |
+| TabReD HomeCredit | `homecredit.json` | `homecredit_1024.json` |
+
+The default profile samples from 256, 384 and 512 (2× widest to narrowest).
+The diverse profile samples from 64, 128, 256, 384, 512, 768 and 1024 (16×).
+In both profiles each member independently draws one width uniformly with
+replacement and uses it for all its hidden blocks. The paired configs use a separate
+`width_seed` so depth, dropout, embeddings and optimizer hyperparameters match
+member by member. These other settings can still vary between members.
+
+California and Maps-Routing use 64 candidates. Both HomeCredit configs use the
+16-candidate, batch-256 numerical embedding setup from the [first-layer Muon
+benchmark](../dev/veleboks/results/muon-first-linear/current-speedups.json).
+
+The two synthetic fixtures are `synthetic_small.json` for smoke tests and
+`synthetic_hetero_1024.json` for a 64-member workload with widths 64–1024.
+The older California compile and uniform-width recipes and the three-epoch
+Maps-Routing smoke recipe are available in [the archive](configs/archive/).
 
 All California configs use `california-sklearn`: California Housing (20640 rows, 8
 features) from scikit-learn, downloaded automatically, with PR #2's seeded random

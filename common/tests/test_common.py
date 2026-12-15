@@ -5,6 +5,7 @@ docker/run.sh pytest common/tests -q
 
 import contextlib
 import copy
+import csv
 import json
 from pathlib import Path
 
@@ -134,8 +135,9 @@ def test_config_cublas_rejects_non_boolean():
 @pytest.mark.parametrize('mode', ['timing', 'torch', 'nvtx', 'memory'])
 def test_train_modes(cfg_path, tmp_path, mode):
     out = tmp_path / mode
+    flags = ['--sparsity'] if mode == 'memory' else []
     rep = run.main(
-        [str(cfg_path), '--profile', mode, '--steps', '3', '--out', str(out)]
+        [str(cfg_path), '--profile', mode, '--steps', '3', '--out', str(out), *flags]
     )
     assert (out / 'report.json').is_file()
     prof = rep['train_profile']
@@ -145,10 +147,24 @@ def test_train_modes(cfg_path, tmp_path, mode):
         assert 'eval' not in prof['phase_ms']  # the window must not open at the eval
     if mode == 'memory':
         assert set(STEP_PHASES) <= prof['phase_memory_mib'].keys()
+        samples = prof['memory_samples_mib']
+        assert [s['phase'] for s in samples] == list(STEP_PHASES) * 3
+        assert all(s['allocated_peak'] >= s['allocated_after'] for s in samples)
+        assert prof['backbone_sparsity'][0]['pack_size'] == CFG['n_models']
+        for phase in prof['phase_memory_mib'].values():
+            assert phase['max_peak'] <= rep['train_peak_allocated_mib']
+            assert phase['max_reserved_peak'] <= rep['train_peak_reserved_mib']
     if mode == 'torch':
         trace = json.loads((out / 'trace.json').read_text())
         names = {e.get('name') for e in trace['traceEvents']}
         assert {f'tabpack/{p}' for p in STEP_PHASES} <= names
+        with (out / 'operator-memory.csv').open() as stream:
+            events = list(csv.DictReader(stream))
+        assert any(
+            e['phase'] == 'forward' and int(e['self_device_bytes']) > 0
+            for e in events
+        )
+        assert all(float(e['start_us']) <= float(e['end_us']) for e in events)
 
 
 def test_whole_epoch_window_includes_eval(cfg_path, tmp_path):
@@ -230,7 +246,10 @@ def test_execution_budget_with_stop_after_profile(cfg_path, tmp_path, budget):
     assert report['num_steps'] == min(3, budget)
     assert report['stopped_after_profile'] == (budget >= 3)
     assert report['ensemble_metrics'] == {}
-    assert report['train_profile']['layer_forward_ms']['output']['count'] == min(3, budget) - 1
+    assert (
+        report['train_profile']['layer_forward_ms']['output']['count']
+        == min(3, budget) - 1
+    )
 
 
 def test_partial_window_and_cli_budget(cfg_path, tmp_path):
@@ -264,6 +283,7 @@ def test_infer_modes(cfg_path, tmp_path, mode):
             str(cfg_path),
             '--mode',
             'infer',
+            '--no-torch-profile-memory',
             '--profile',
             mode,
             '--steps',
@@ -279,8 +299,10 @@ def test_infer_modes(cfg_path, tmp_path, mode):
             for e in json.loads((out / 'trace.json').read_text())['traceEvents']
         }
         assert 'tabpack/infer' in names
+        assert not (out / 'operator-memory.csv').exists()
     if mode == 'memory':
-        assert len(rep['infer_profile']['phase_memory_mib']['infer']) == 3
+        phase = rep['infer_profile']['phase_memory_mib']['infer']
+        assert phase['max_reserved_peak'] >= phase['max_peak'] > 0
 
 
 def test_binclass(tmp_path):
@@ -401,6 +423,9 @@ def test_paper_cache_layout(tmp_path, monkeypatch):
     (d / 'metadata.json').write_text(
         json.dumps(
             {
+                'dataset': 'maps-routing',
+                'seed': CFG['seed'],
+                'data_root': 'data',
                 'n_num': 6,
                 'cat_cardinalities': [5, 5],
                 'target_mean': 0.0,
@@ -408,6 +433,10 @@ def test_paper_cache_layout(tmp_path, monkeypatch):
             }
         )
     )
+    with pytest.raises(FileNotFoundError, match='maps-routing'):
+        data.load(
+            {**json.loads(cfg_text), 'use_paper_cache': False, 'data_root': tmp_path}
+        )
     _, meta = data.load(json.loads(cfg_text))
     assert meta == {
         'n_num': 6,
@@ -463,6 +492,26 @@ def test_every_config_builds(path):
     assert kwargs['autocast_dtype'] == torch.bfloat16
     if cfg.get('embedding_dims'):
         assert all('numerical_embeddings' in h['model'] for h in hparams)
+
+
+@pytest.mark.parametrize('dataset', ['california', 'maps_routing', 'homecredit'])
+def test_width_pair(dataset):
+    root = Path('common/configs')
+    default, diverse = [
+        json.loads((root / f'{dataset}{suffix}.json').read_text())
+        for suffix in ('', '_1024')
+    ]
+    assert default['widths'] == [256, 384, 512]
+    assert diverse['widths'] == [64, 128, 256, 384, 512, 768, 1024]
+    assert {**default, 'widths': diverse['widths'], 'name': diverse['name']} == diverse
+    for a, b in zip(
+        run.sample_hyperparameters(default),
+        run.sample_hyperparameters(diverse),
+        strict=True,
+    ):
+        assert a['model'].pop('d_block') in default['widths']
+        assert b['model'].pop('d_block') in diverse['widths']
+        assert a == b
 
 
 def test_npz_dataset(tmp_path):
@@ -542,6 +591,13 @@ def test_torch_schedule_one_trace_per_cycle(cfg_path, tmp_path):
         ]
         assert len(forwards) == 2  # only the active steps, not wait/warmup
         assert (out / f'operators-{k}.txt').is_file()
+        with (out / f'operator-memory-{k}.csv').open() as stream:
+            forward_steps = {
+                int(row['profiler_step'])
+                for row in csv.DictReader(stream)
+                if row['phase'] == 'forward'
+            }
+        assert forward_steps == {4 * k + 2, 4 * k + 3}
 
 
 def test_nvtx_schedule_runs(cfg_path, tmp_path):

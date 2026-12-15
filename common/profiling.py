@@ -18,7 +18,7 @@ ensembles, pack replacement).
 Per mode, "recorded" means:
 
 * ``timing``  CUDA events around every phase of every active step;
-* ``memory``  peak allocated memory per phase of every active step;
+* ``memory``  ordered allocator samples per phase of every active step;
 * ``torch``   ``torch.profiler.schedule(wait, warmup, active, repeat)``: one trace per
   active block (``trace.json``, or ``trace-<k>.json`` when ``repeat > 1``);
 * ``nvtx``    one ``cudaProfilerStart/Stop`` capture range per active block (nsys with
@@ -27,16 +27,81 @@ Per mode, "recorded" means:
 """
 
 import contextlib
+import csv
 import dataclasses
 import json
 import statistics
+import traceback
+import weakref
 from collections import defaultdict
+from contextvars import ContextVar
 from pathlib import Path
 
 import torch
 
+from common.sparsity import backbone_sparsity
+
 MODES = ('none', 'timing', 'torch', 'nvtx', 'memory')
 STEP_START_PHASES = ('gather', 'infer')  # first phase of a training / inference step
+
+# The training runner can create separate instrumenters for individual epochs.
+_training_peaks = ContextVar('training_peaks', default=None)
+
+
+def _save_peaks():
+    peaks = _training_peaks.get()
+    if peaks is not None:
+        for key, peak in (
+            ('train_peak_allocated_mib', torch.cuda.max_memory_allocated()),
+            ('train_peak_reserved_mib', torch.cuda.max_memory_reserved()),
+        ):
+            peaks[key] = max(peaks.get(key, 0), peak / 2**20)
+
+
+@contextlib.contextmanager
+def training_memory(out: Path, instrumenter):
+    """Keep the peak across profiler resets, including unprofiled steps."""
+    peaks = {}
+    torch.cuda.reset_peak_memory_stats()
+    token = _training_peaks.set(peaks)
+    try:
+        yield peaks
+    except torch.cuda.OutOfMemoryError as exc:
+        # Keep the location and recent completed phases even if the allocator
+        # cannot provide counters after the failure.
+        diagnostic = {
+            'error': str(exc),
+            'completed_steps': getattr(instrumenter, 'step', None),
+            'last_phase': getattr(instrumenter, 'last_phase', None),
+            'failed_step': getattr(instrumenter, 'step', None),
+            'failed_epoch': getattr(instrumenter, '_epoch', None),
+            'failed_phase': getattr(instrumenter, '_pending_memory_phase', None),
+            'recent_memory_samples_mib': getattr(
+                instrumenter, 'memory_samples_mib', []
+            )[-12:],
+        }
+        try:
+            _save_peaks()
+            stats = torch.cuda.memory_stats()
+            diagnostic.update(
+                allocated_mib=torch.cuda.memory_allocated() / 2**20,
+                reserved_mib=torch.cuda.memory_reserved() / 2**20,
+                inactive_split_bytes=stats.get('inactive_split_bytes.all.current'),
+                allocation_retries=stats.get('num_alloc_retries'),
+            )
+        except Exception as error:  # noqa: BLE001 (preserve the original OOM)
+            diagnostic['counter_error'] = str(error)
+        try:
+            diagnostic.update(peaks)
+            diagnostic['traceback'] = traceback.format_tb(exc.__traceback__)
+            (out / 'oom.json').write_text(json.dumps(diagnostic, indent=2) + '\n')
+        except Exception as error:  # noqa: BLE001 (preserve the original OOM)
+            exc.add_note(f'Could not save OOM diagnostics: {error}')
+        raise
+    else:
+        _save_peaks()
+    finally:
+        _training_peaks.reset(token)
 
 
 class StepLimitReached(Exception):
@@ -128,7 +193,8 @@ class Instrumenter:
         self.truncated = False
         self._capturing = False  # nvtx: inside a cudaProfilerStart/Stop range
         self._events = defaultdict(list)  # phase -> [(cycle, start_ev, end_ev)]
-        self._memory = defaultdict(list)  # phase -> [{cycle, before, peak, after}]
+        self.memory_samples_mib = []
+        self._pending_memory_phase = None
         self._prof = None
         self._n_traces = 0
         self._window_events = None
@@ -138,9 +204,16 @@ class Instrumenter:
         self._layer_handles = []
         self._layer_events = defaultdict(list)
         self._record_layers = False
+        self.track_sparsity = False
+        self._model_ref = None
+        self._sparsity = []
+        self._epoch = 1
+        self.last_phase = None
 
     def attach_model(self, model):
         """Time the actual packed modules, including indexed backbone calls."""
+        if self.track_sparsity:
+            self._model_ref = weakref.ref(model)
         if not self.layer_timings:
             return
         modules = [('num_module', model.num_module), ('cat_module', model.cat_module)]
@@ -187,6 +260,7 @@ class Instrumenter:
     # >>> tabpackage._instrument protocol
 
     def phase(self, name: str):
+        self.last_phase = name
         # The window opens at the first phase of step `start_step` (not at the previous
         # epoch's `eval`, which runs while the step counter already equals start_step).
         if (
@@ -198,9 +272,25 @@ class Instrumenter:
         ):
             self._begin()
         if not self.active:
+            if self.mode == 'memory':
+                return self._memory_phase(name, False, 0)
             return contextlib.nullcontext()
         if name in STEP_START_PHASES:
+            if (
+                self._model_ref is not None
+                and self._recording(name)[0]
+                and (not self._sparsity or self._sparsity[-1]['epoch'] != self._epoch)
+            ):
+                self._sparsity.append(
+                    {
+                        'epoch': self._epoch,
+                        'step': self.step,
+                        **backbone_sparsity(self._model_ref()),
+                    }
+                )
             self._maybe_start_capture()
+        if self.mode == 'memory':
+            return self._memory_phase(name, *self._recording(name))
         return self._phase(name)
 
     def step_end(self) -> None:
@@ -225,6 +315,7 @@ class Instrumenter:
             raise StepLimitReached
 
     def epoch_end(self) -> None:
+        self._epoch += 1
         if self.active and self.schedule.active == 0:
             self._end()
 
@@ -268,22 +359,49 @@ class Instrumenter:
             if capture:
                 torch.cuda.synchronize()  # wait for kernels from all threads
                 torch.cuda.cudart().cudaProfilerStop()
-        elif self.mode == 'memory' and recording:
-            torch.cuda.synchronize()
-            torch.cuda.reset_peak_memory_stats()
-            before = torch.cuda.memory_allocated()
-            yield
-            torch.cuda.synchronize()
-            self._memory[name].append(
-                {
-                    'cycle': k,
-                    'before': before,
-                    'peak': torch.cuda.max_memory_allocated(),
-                    'after': torch.cuda.memory_allocated(),
-                }
-            )
         else:
             yield
+
+    @contextlib.contextmanager
+    def _memory_phase(self, name, recording, cycle):
+        # Retain this name if the phase fails, including during warmup or before
+        # the profiling window. Between phases an OOM has no assigned phase.
+        self._pending_memory_phase = name
+        if not recording:
+            yield
+            self._pending_memory_phase = None
+            return
+        torch.cuda.synchronize()
+        _save_peaks()
+        torch.cuda.reset_peak_memory_stats()
+        before = torch.cuda.memory_stats()
+        yield
+        torch.cuda.synchronize()
+        after = torch.cuda.memory_stats()
+        mib = 2**20
+        inactive = after.get('inactive_split_bytes.all.current')
+        retries = 'num_alloc_retries'
+        self.memory_samples_mib.append(
+            {
+                'epoch': self._epoch,
+                'step': self.step,
+                'cycle': cycle,
+                'phase': name,
+                'allocated_before': before['allocated_bytes.all.current'] / mib,
+                'allocated_peak': after['allocated_bytes.all.peak'] / mib,
+                'allocated_after': after['allocated_bytes.all.current'] / mib,
+                'reserved_before': before['reserved_bytes.all.current'] / mib,
+                'reserved_peak': after['reserved_bytes.all.peak'] / mib,
+                'reserved_after': after['reserved_bytes.all.current'] / mib,
+                'inactive_split_after': None if inactive is None else inactive / mib,
+                'allocation_retries': (
+                    after[retries] - before[retries]
+                    if retries in before and retries in after
+                    else None
+                ),
+            }
+        )
+        self._pending_memory_phase = None
 
     def _maybe_start_capture(self) -> None:
         """nvtx: open a capture range at the first step of each active block."""
@@ -359,6 +477,10 @@ class Instrumenter:
         prof.export_chrome_trace(str(trace))
         table = prof.key_averages().table(sort_by='self_cuda_time_total', row_limit=80)
         (self.out / f'operators{suffix}.txt').write_text(table + '\n')
+        if self.torch_options['profile_memory']:
+            _write_operator_memory(
+                self.out / f'operator-memory{suffix}.csv', prof.events()
+            )
         steps = self.num_steps
         if self.schedule.active:
             steps = min(self.schedule.active, steps - k * self.schedule.active)
@@ -376,6 +498,8 @@ class Instrumenter:
         }
         if self.mode == 'torch':
             res['traces'] = self._n_traces
+        if self._sparsity:
+            res['backbone_sparsity'] = self._sparsity
         if self.mode == 'timing' and self._events:
             torch.cuda.synchronize()
             if self.layer_timings:
@@ -403,21 +527,69 @@ class Instrumenter:
                 res['window_ms'] = self._window_events[0].elapsed_time(
                     self._window_events[1]
                 )
-        if self.mode == 'memory' and self._memory:
-            mib = 2**20
+        if self.mode == 'memory':
+            res['memory_samples_mib'] = self.memory_samples_mib
+            by_phase = defaultdict(list)
+            for sample in self.memory_samples_mib:
+                by_phase[sample['phase']].append(sample)
             res['phase_memory_mib'] = {
                 name: {
-                    'max_peak': max(r['peak'] for r in rs) / mib,
-                    'max_peak_over_before': max(r['peak'] - r['before'] for r in rs)
-                    / mib,
+                    'max_peak': max(r['allocated_peak'] for r in rs),
+                    'max_reserved_peak': max(r['reserved_peak'] for r in rs),
+                    'max_peak_over_before': max(
+                        r['allocated_peak'] - r['allocated_before'] for r in rs
+                    ),
                     'mean_after_minus_before': statistics.fmean(
-                        r['after'] - r['before'] for r in rs
-                    )
-                    / mib,
+                        r['allocated_after'] - r['allocated_before'] for r in rs
+                    ),
                 }
-                for name, rs in self._memory.items()
+                for name, rs in by_phase.items()
             }
         return res
+
+
+def _write_operator_memory(path, events):
+    """Write signed net device memory per event, excluding nested operations."""
+    with path.open('w', newline='') as stream:
+        rows = csv.writer(stream)
+        rows.writerow(
+            (
+                'start_us',
+                'end_us',
+                'profiler_step',
+                'phase',
+                'operator',
+                'self_device_bytes',
+                'caller',
+            )
+        )
+        for event in events:
+            delta = event.self_device_memory_usage
+            if not delta:
+                continue
+            step = phase = caller = ''
+            parent = event
+            while parent is not None:
+                # PyTorch groups numbered steps under the name "ProfilerStep*".
+                name = parent.trace_name or parent.name
+                if parent.name.startswith('tabpack/'):
+                    phase = parent.name.removeprefix('tabpack/')
+                elif name.startswith('ProfilerStep#'):
+                    step = name.removeprefix('ProfilerStep#')
+                elif not caller and parent is not event and '::' in parent.name:
+                    caller = parent.name
+                parent = parent.cpu_parent
+            rows.writerow(
+                (
+                    event.time_range.start,
+                    event.time_range.end,
+                    step,
+                    phase,
+                    event.name,
+                    delta,
+                    caller,
+                )
+            )
 
 
 def _stats(ms: list[float]) -> dict:

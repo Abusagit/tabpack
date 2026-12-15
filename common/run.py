@@ -27,7 +27,13 @@ import tabpackage.ensemble
 import tabpackage.nn
 import tabpackage.optim
 from common import data
-from common.profiling import MODES, Instrumenter, Schedule, StepLimitReached
+from common.profiling import (
+    MODES,
+    Instrumenter,
+    Schedule,
+    StepLimitReached,
+    training_memory,
+)
 
 # >>> Variants: the single hook point for alternative implementations / kernels.
 # A variant receives the `tabpackage.train` kwargs and returns them (possibly modified).
@@ -66,6 +72,8 @@ class _BoundedInstrumenter(Instrumenter):
 def sample_hyperparameters(cfg: dict) -> list[dict]:
     """Per-model hyperparameters (same sampling as dev/pepilica/scripts/run_*.py)."""
     rng = random.Random(cfg['seed'])
+    # Paired benchmarks keep other member draws identical when width choices change.
+    width_rng = random.Random(cfg['width_seed']) if 'width_seed' in cfg else rng
 
     def loguniform(bounds):
         return math.exp(rng.uniform(*map(math.log, bounds)))
@@ -73,7 +81,7 @@ def sample_hyperparameters(cfg: dict) -> list[dict]:
     result = []
     for _ in range(cfg['n_models']):
         model = {
-            'd_block': rng.choice(cfg['widths']),
+            'd_block': width_rng.choice(cfg['widths']),
             'n_blocks': rng.randint(cfg['depth_min'], cfg['depth_max']),
         }
         if cfg.get('embedding_dims'):
@@ -384,6 +392,11 @@ def main(argv=None):
         action='store_true',
         help='CUDA-event forward times for individual layers in timing mode',
     )
+    p.add_argument(
+        '--sparsity',
+        action='store_true',
+        help='record backbone padding and work estimates per profiled training epoch',
+    )
     args = p.parse_args(argv)
     cfg = json.loads(args.config.read_text())
     num_steps = args.num_steps if args.num_steps is not None else cfg.get('num_steps')
@@ -391,6 +404,8 @@ def main(argv=None):
         p.error('num_steps must be a positive integer')
     if args.layer_timings and args.profile != 'timing':
         p.error('--layer-timings requires --profile timing')
+    if args.sparsity and (args.mode != 'train' or args.profile == 'none'):
+        p.error('--sparsity requires training with profiling enabled')
     if args.stop_after_profile and (
         args.mode != 'train' or args.profile == 'none' or args.steps <= 0
     ):
@@ -448,6 +463,10 @@ def main(argv=None):
     if args.mode == 'train':
         epoch = args.epoch or (1 if num_steps else cfg.get('profile_epoch', 3))
         train_inst = make_inst((epoch - 1) * steps_per_epoch)
+        if args.sparsity:
+            if not hasattr(train_inst, 'track_sparsity'):
+                p.error('this profiling wrapper does not support --sparsity')
+            train_inst.track_sparsity = True
         # Profiling needs training only up to the end of the epoch in which the
         # schedule finishes (the schedule may span several epochs).
         sched = train_inst.schedule
@@ -483,25 +502,25 @@ def main(argv=None):
     tabpackage._instrument.set_instrumenter(
         train_inst if args.profile != 'none' or num_steps is not None else None
     )
-    torch.cuda.reset_peak_memory_stats()
     torch.cuda.synchronize()
-    start = time.perf_counter()
     trained = None
     stopped_after_profile = False
-    try:
-        trained = tabpackage.train(**kwargs)
-    except StepLimitReached:
-        if train_inst is None or train_inst.step != num_steps:
-            raise
-        stopped_after_profile = args.stop_after_profile and train_inst.done
-    except _ProfileFinished:
-        stopped_after_profile = True
-    finally:
-        tabpackage._instrument.set_instrumenter(None)
-        if train_inst is not None:
-            train_inst.close()
-    torch.cuda.synchronize()
-    train_wall_seconds = time.perf_counter() - start
+    with training_memory(out, train_inst) as peaks:
+        start = time.perf_counter()
+        try:
+            trained = tabpackage.train(**kwargs)
+        except StepLimitReached:
+            if train_inst is None or train_inst.step != num_steps:
+                raise
+            stopped_after_profile = args.stop_after_profile and train_inst.done
+        except _ProfileFinished:
+            stopped_after_profile = True
+        finally:
+            tabpackage._instrument.set_instrumenter(None)
+            if train_inst is not None:
+                train_inst.close()
+        torch.cuda.synchronize()
+        train_wall_seconds = time.perf_counter() - start
     training_steps = (
         trained.get_training_loop_step() if trained is not None else train_inst.step
     )
@@ -530,7 +549,7 @@ def main(argv=None):
         'steps_per_epoch': steps_per_epoch,
         'max_epochs': max_epochs,
         'train_wall_seconds': train_wall_seconds,
-        'train_peak_allocated_mib': torch.cuda.max_memory_allocated() / 2**20,
+        **peaks,
         'training_loop_seconds': trained.get_training_loop_time()
         if trained is not None
         else None,

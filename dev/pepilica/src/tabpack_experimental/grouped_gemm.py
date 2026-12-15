@@ -83,7 +83,7 @@ def grouped_dot(
         )
         accumulator = tl.dot(a, b.to(a.dtype), accumulator)
     if BIAS:
-        bias = tl.load(Bias + bias_offset + cols, cols < n, 0).to(A.dtype.element_ty)
+        bias = tl.load(Bias + bias_offset + cols, cols < n, 0).to(tl.float32)
         accumulator += bias[None, :]
     offsets = co + rows[:, None] * cm + cols[None, :]
     valid = (rows[:, None] < m) & (cols[None, :] < n)

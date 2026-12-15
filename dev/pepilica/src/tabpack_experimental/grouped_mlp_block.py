@@ -503,14 +503,14 @@ class GroupedMLPBlock(nn.Module):
             seed.device != x.device or seed.dtype != torch.int64 or seed.numel() != 1
         ):
             raise ValueError('Expected a scalar int64 seed on the activation device')
-        weight, bias = self.weight, self.bias
+        weight = self.weight
         if plan.gradient_zero_tasks is None:
             # With every slot participating, one cast saves repeated FP32 tile loads.
-            weight, bias = weight.to(x.dtype), bias.to(x.dtype)
+            weight = weight.to(x.dtype)
         return _GroupedLayer.apply(
             x,
             weight,
-            bias,
+            self.bias,
             seed,
             plan,
             self.activation,

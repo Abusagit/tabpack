@@ -12,13 +12,23 @@ The native TabPack adapter supports two variants:
 | `active_grouped_first` (default) | Rectangular first layer and square hidden layers | Numerical embeddings and output head |
 | `active_square_matrices_only` | Square hidden layers | First block, numerical embeddings and output head |
 
-Grouped blocks use linear+bias followed by a packed activation/dropout/carry
-kernel. Backward replays dropout from its seed and computes grouped dX/dW/db.
-Grouped Muon updates matrices; AdamW updates biases with independent candidate
-hyperparameters and state. There is no full-slot activation variant or optional
-GEMM/ReLU/dropout fusion. Padded native weight copies remain for framework
-evaluation/checkpoint compatibility; gradients and optimizer workspaces still
-reserve all candidate parameter slots.
+By default, a packed kernel applies activation, dropout and carry after the
+grouped linear layer. Optional GEMM epilogues fuse ReLU or ReLU plus dropout
+for the first layer and hidden layers independently. Backward replays dropout
+from its seed and computes grouped dX/dW/db.
+
+Grouped Muon updates matrices and AdamW updates biases with per-candidate
+hyperparameters and state. Both square and rectangular Muon kernels compute
+FP32 norm partials from BF16-rounded updates during preparation. Before the
+native optimizer steps, the adapter validates all participating grouped
+gradients and prepares the routes, including Gram tasks and reusable split-K
+scratch. A failure during execution can still leave a partial update.
+
+Padded native weights support evaluation and checkpointing. Dense gradients
+and optimizer state still reserve all candidate slots. The runner calls
+`ActiveTabPackBackend.remove()` at teardown to sync weights and restore native
+methods. To resume native training, build a new optimizer. The old optimizer
+no longer contains the grouped parameters or their optimizer state.
 
 ## Code
 
@@ -103,7 +113,10 @@ The [correctness suite](tests/test_active_pr.py) covers square and rectangular
 forward and backward, seeded dropout, activation repacking, grouped optimizer
 updates, and candidate removal in both TabPack variants. Optimizer checks compare
 standard and Gram updates with dense PyTorch references, cover split factors 1, 2,
-and 4, and verify that inactive slots are preserved.
+and 4, and verify that inactive slots are preserved. Integration tests compare
+predictions before and after an update against unmodified native TabPack.
+A separate reference matches FP32 bias addition before BF16 rounding for
+parameter comparisons, since native autocast can change ReLU gates.
 
 Run it from the repository root with the CUDA environment and `PYTHONPATH`
 shown above:

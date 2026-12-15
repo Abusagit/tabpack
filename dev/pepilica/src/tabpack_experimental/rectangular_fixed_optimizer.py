@@ -17,14 +17,13 @@ from tabpack_experimental.fixed_slot_matrix import (
 from tabpack_experimental.gram_newton_schulz import GramNewtonSchulz
 from tabpack_experimental.optimizer_kernels import (
     MUON_NS_COEFFICIENTS,
-    _norm_partials,
     _normalize,
 )
 from tabpack_experimental.split_k_gram import SplitKGram
 
 
 @triton.jit
-def _prepare_rect(W, G, M, U, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constexpr):
+def _prepare_rect(W, G, M, U, P, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constexpr):
     t = tl.program_id(0)
     i, chunk = tl.load(T + t * 2), tl.load(T + t * 2 + 1)
     d = D + i * 7
@@ -42,8 +41,13 @@ def _prepare_rect(W, G, M, U, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constex
     update = grad + (new - grad) * momentum if NESTEROV else new
     param = tl.load(W + off + j, mask, 0)
     tl.store(M + off + j, new, mask)
-    tl.store(U + off + j, update, mask)
+    # Use the same rounded update as the subsequent normalization.
+    rounded = update.to(tl.bfloat16)
+    tl.store(U + off + j, rounded, mask)
     tl.store(W + off + j, param * (1 - lr * wd), mask)
+    partial = tl.load(d + 5)
+    x = tl.where(mask, rounded.to(tl.float32), 0.0)
+    tl.store(P + partial + chunk, tl.sum(x * x, 0))
 
 
 @triton.jit
@@ -194,6 +198,7 @@ class RectangularFixedMuonAdamW:
             if newton_schulz_algorithm == 'gram'
             else None
         )
+        self._split_k_workspace = None
         self.cache = OrderedDict()
 
     def _plans(self, active):
@@ -229,35 +234,52 @@ class RectangularFixedMuonAdamW:
                     chunks, device=self.weight.device, dtype=torch.int32
                 ).reshape(-1, 2),
                 products,
+                self._gram_iteration.make_tasks(ids)
+                if self._gram_iteration is not None and self.steps and ids
+                else None,
             )
             if len(self.cache) > 32:
                 self.cache.popitem(last=False)
         self.cache.move_to_end(ids)
         return self.cache[ids]
 
-    @torch.no_grad()
     def step(self, active):
+        apply = self.prepare_step(active)
+        if apply is not None:
+            apply()
+
+    def prepare_step(self, active):
+        """Validate and reserve all route-specific buffers before any updates."""
+        from tabpack_experimental.grouped_fixed_optimizer import _validate_gradients
+
+        if (self.weight.data_ptr(), self.bias.data_ptr()) != self._ptr:
+            raise RuntimeError('Fixed-slot storage changed; rebuild the optimizer')
+        ids, chunks, (gram, square, product), tasks = self._plans(active)
+        if not len(ids):
+            return None
+        _validate_gradients(self.weight, self.bias)
+        form_gram = gram.run
+        if self.weight.grad is not None and self.steps and isinstance(gram, SplitKGram):
+            workspace = self._split_k_workspace
+            if workspace is None or workspace.numel() < gram.workspace_size:
+                self._split_k_workspace = gram.empty_workspace()
+            form_gram = partial(form_gram, workspace=self._split_k_workspace)
+        return partial(self._apply_step, ids, chunks, form_gram, square, product, tasks)
+
+    @torch.no_grad()
+    def _apply_step(self, ids, chunks, form_gram, square, product, tasks):
         from tabpack_experimental.grouped_fixed_optimizer import (
             _adam_bias,
             _finish_norm,
         )
 
-        if (self.weight.data_ptr(), self.bias.data_ptr()) != self._ptr:
-            raise RuntimeError('Fixed-slot storage changed; rebuild the optimizer')
-        ids, chunks, (gram, square, product) = self._plans(active)
-        if not len(ids):
-            return
-        for parameter in (self.weight, self.bias):
-            if parameter.grad is not None and (
-                parameter.grad.is_sparse or not parameter.grad.is_contiguous()
-            ):
-                raise ValueError('Expected contiguous dense gradients')
         if self.weight.grad is not None:
             _prepare_rect[(len(chunks),)](
                 self.weight,
                 self.weight.grad,
                 self.momentum,
                 self.u,
+                self.partials,
                 self.desc,
                 chunks,
                 self.hyper,
@@ -267,9 +289,6 @@ class RectangularFixedMuonAdamW:
                 enable_fp_fusion=False,
             )
             torch.autograd.graph.increment_version(self.weight)
-            _norm_partials[(len(chunks),)](
-                self.u, self.partials, self.norm_desc, chunks, 2048, num_warps=4
-            )
             _finish_norm[(len(ids),)](
                 self.partials,
                 self.norms,
@@ -282,16 +301,13 @@ class RectangularFixedMuonAdamW:
                 self.u, self.x, self.norms, self.norm_desc, chunks, 2048, num_warps=4
             )
             x, y = self.x, self.y
-            form_gram = gram.run
-            if self.steps and isinstance(gram, SplitKGram):
-                form_gram = partial(form_gram, workspace=gram.empty_workspace())
             if self._gram_iteration is not None:
                 x = self._gram_iteration.run(
                     x,
                     y,
                     self.a,
                     self.b,
-                    active=gram.active,
+                    tasks=tasks,
                     form_gram=form_gram,
                     square=square,
                     product=product,

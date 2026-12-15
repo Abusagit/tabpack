@@ -1,10 +1,12 @@
 import copy
+from contextlib import ExitStack
 
 import pytest
 import torch
 from tabpack_experimental.active_fixed_slot import ActiveFixedSlotMLP
 from tabpack_experimental.grouped_fixed_optimizer import GroupedFixedMuonAdamW
 from tabpack_experimental.grouped_mlp_block import GroupedMLPBlock
+from tabpack_experimental.split_k_gram import SplitKGram
 from tabpack_experimental.tabpack_adapter import ActiveTabPackBackend
 from torch import nn
 from torch.nn import functional as F
@@ -41,10 +43,10 @@ def reference(block, x, active, selected):
         pos += d
         if i in selected:
             value = F.linear(
-                value,
-                weight[wo[i] : wo[i] + h * d].view(h, d).to(x.dtype),
-                bias[bo[i] : bo[i] + h].to(x.dtype),
-            )
+                value.float(),
+                weight[wo[i] : wo[i] + h * d].view(h, d).to(x.dtype).float(),
+                bias[bo[i] : bo[i] + h].float(),
+            ).to(x.dtype)
             if block.activation == 'relu':
                 value = F.relu(value)
         pieces.append(value)
@@ -82,6 +84,22 @@ def test_block_gradients(rectangular, dtype, tile):
         (block.bias.grad, rb.grad),
     ):
         torch.testing.assert_close(actual, wanted, atol=0.03, rtol=0.03)
+
+
+@cuda
+@pytest.mark.parametrize('inputs', [(16, 16), (32, 32)])
+@pytest.mark.parametrize('active', [(1,), (1, 0)])
+def test_fp32_bias_before_bf16_rounding(inputs, active):
+    block = GroupedMLPBlock(inputs, (16, 16), device='cuda', epilogue='relu')
+    with torch.no_grad():
+        block.weight.fill_(1 / inputs[0])
+        block.bias.fill_(-1 + 2**-12)
+    x = torch.ones(3, len(active) * inputs[0], device='cuda', dtype=torch.bfloat16)
+    # The dot product is exactly 1. Rounding the bias first would close the ReLU.
+    y = block(x, active)
+    torch.testing.assert_close(y, torch.full_like(y, 2**-12), atol=0, rtol=0)
+    y.sum().backward()
+    assert block.bias.grad[-16:].tolist() == [3.0] * 16
 
 
 @cuda
@@ -291,10 +309,115 @@ def test_standard_muon_matches_pytorch(rectangular, tile, gram_split_k):
     opt.load_state_dict(state)
 
 
+def _make_optimizer_for_step_test(rectangular, split_k=1, algorithm='standard'):
+    inputs = (65, 128) if rectangular else (16, 32)
+    block = GroupedMLPBlock(inputs, (16, 32), device='cuda')
+    opt = GroupedFixedMuonAdamW(
+        block.weight,
+        block.bias,
+        block.shapes,
+        muon_lr=0.01,
+        adamw_lr=0.001,
+        weight_decay=0.02,
+        gram_split_k=split_k,
+        newton_schulz_algorithm=algorithm,
+    )
+    for p in block.parameters():
+        p.grad = torch.randn_like(p)
+    return opt
+
+
+def _optimizer_snapshot(opt):
+    return opt.weight.detach().clone(), opt.bias.detach().clone(), opt.state_dict()
+
+
 @cuda
-@pytest.mark.parametrize('grouped_first', [False, True])
-@pytest.mark.parametrize('embeddings', [False, True])
-def test_tabpack_integration(grouped_first, embeddings):
+@pytest.mark.parametrize('rectangular', [False, True])
+@pytest.mark.parametrize('invalid', ['weight', 'bias'])
+def test_invalid_gradient_preserves_optimizer_state(rectangular, invalid):
+    opt = _make_optimizer_for_step_test(rectangular)
+    p = getattr(opt, invalid)
+    p.grad = torch.ones(p.numel() * 2, device=p.device)[::2]
+    before = _optimizer_snapshot(opt)
+    with pytest.raises(ValueError, match='contiguous dense'):
+        opt.step((0, 1))
+    torch.testing.assert_close(_optimizer_snapshot(opt), before, rtol=0, atol=0)
+
+
+@cuda
+@pytest.mark.parametrize('rectangular', [False, True])
+def test_norm_partials_use_rounded_updates(rectangular):
+    opt = _make_optimizer_for_step_test(rectangular)
+    opt.weight.grad.fill_(1)
+    opt.step((1, 0))
+
+    # With zero initial momentum, the first Nesterov update is 1 - momentum**2.
+    update = (1 - opt.hyper[:, 3].square()).bfloat16().float()
+    expected = torch.stack(
+        [
+            min(2048, h * d - start) * update[i].square()
+            for i, (h, d) in enumerate(opt.shapes)
+            for start in range(0, h * d, 2048)
+        ]
+    )
+    torch.testing.assert_close(opt.partials, expected, rtol=0, atol=0)
+
+
+@cuda
+def test_split_k_workspace_growth_and_reuse(monkeypatch):
+    opt = _make_optimizer_for_step_test(True, split_k=2)
+    opt.step((0,))
+    before = _optimizer_snapshot(opt)
+
+    def fail_allocation(self):
+        raise torch.OutOfMemoryError('simulated allocation failure')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SplitKGram, 'empty_workspace', fail_allocation)
+        with pytest.raises(torch.OutOfMemoryError):
+            opt.step((0, 1))
+        torch.testing.assert_close(_optimizer_snapshot(opt), before, rtol=0, atol=0)
+        opt.step((0,))
+
+    opt.step((0, 1))
+    monkeypatch.setattr(SplitKGram, 'empty_workspace', fail_allocation)
+    opt.step((1,))
+    opt.step((0, 1))
+
+
+@cuda
+def test_gram_route_cache_survives_failed_rebuild(monkeypatch):
+    opt = _make_optimizer_for_step_test(True, split_k=2, algorithm='gram')
+    opt.step((0,))
+    before = _optimizer_snapshot(opt)
+
+    def fail_allocation(active):
+        raise torch.OutOfMemoryError('simulated Gram allocation failure')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(opt._gram_iteration, 'make_tasks', fail_allocation)
+        with pytest.raises(torch.OutOfMemoryError, match='Gram allocation'):
+            opt.step((0, 1))
+        torch.testing.assert_close(_optimizer_snapshot(opt), before, rtol=0, atol=0)
+        opt.step((0,))
+
+    opt.step((0, 1))
+    assert opt.bias_steps.tolist() == [3, 1]
+
+
+def _fp32_bias_reference(layer, args, output):
+    x, idx = args
+    weight, bias, widths = layer.weight, layer.bias, layer.out_features
+    if idx is not None:
+        weight, bias, widths = weight[idx], bias[idx], widths[idx]
+    with torch.autocast('cuda', enabled=False):
+        dot = torch.bmm(x.bfloat16().float(), weight.bfloat16().float().transpose(1, 2))
+        y = (dot + bias[:, None]).to(output.dtype)
+    mask = torch.arange(y.size(-1), device=y.device) < widths[:, None]
+    return y * mask[:, None]
+
+
+def _make_tabpack_pair(grouped_first, embeddings, **backend_options):
     widths = (32, 64, 16)
     depths = (3, 1, 2)
     options = {
@@ -337,30 +460,127 @@ def test_tabpack_integration(grouped_first, embeddings):
         for w, d in zip(widths, depths)
     ]
     ids = [0, 1, 2]
-    backend = ActiveTabPackBackend(model, opt, ids, hps, grouped_first=grouped_first)
+    backend = ActiveTabPackBackend(
+        model, opt, ids, hps, grouped_first=grouped_first, **backend_options
+    )
+    return model, opt, backend, control, control_opt
+
+
+@cuda
+@pytest.mark.parametrize('failure', ['invalid_gradient', 'gram_allocation'])
+def test_adapter_preflight_failure_leaves_state_unchanged(monkeypatch, failure):
+    model, opt, backend, _, _ = _make_tabpack_pair(
+        True, False, newton_schulz_algorithm='gram', gram_split_k=2
+    )
+    backend.sync()
+    grouped = backend.grouped_optimizers
+    for p in model.output.parameters():
+        p.grad = torch.ones_like(p)
+    for g in grouped:
+        g.weight.grad = torch.ones_like(g.weight)
+        g.bias.grad = torch.ones_like(g.bias)
+
+    def snapshot():
+        return (
+            copy.deepcopy(model.state_dict()),
+            copy.deepcopy(opt.state_dict()),
+            [_optimizer_snapshot(g) for g in grouped],
+        )
+
+    def fail_allocation(active):
+        raise torch.OutOfMemoryError('simulated Gram allocation failure')
+
+    before = snapshot()
+    if failure == 'invalid_gradient':
+        bias = grouped[-1].bias
+        bias.grad = torch.ones(2 * bias.numel(), device=bias.device)[::2]
+        with pytest.raises(ValueError, match='contiguous dense'):
+            opt.step()
+    else:
+        gram = grouped[0]._gram_iteration
+        monkeypatch.setattr(gram, 'make_tasks', fail_allocation)
+        with pytest.raises(torch.OutOfMemoryError, match='Gram allocation'):
+            opt.step()
+    torch.testing.assert_close(snapshot(), before, rtol=0, atol=0)
+    assert not backend.dirty
+    backend.remove()
+
+
+@cuda
+def test_adapter_sync_after_interrupted_step(monkeypatch):
+    model, opt, backend, _, _ = _make_tabpack_pair(True, False)
+    backend.sync()
+    first, *_, last = backend.grouped_optimizers
+    native_bias = model.backbone.blocks[0].linear.bias[0, :32]
+    before = native_bias.detach().clone()
+
+    def interrupt(*args):
+        raise RuntimeError('interrupted final block')
+
+    def closure():
+        first.bias.grad = torch.ones_like(first.bias)
+        last.bias.grad = torch.ones_like(last.bias)
+
+    monkeypatch.setattr(last, '_apply_step', interrupt)
+    with pytest.raises(RuntimeError, match='interrupted final block'):
+        opt.step(closure)
+    assert backend.dirty
+    assert not torch.equal(before, first.bias[:32])
+    backend.remove()
+    torch.testing.assert_close(native_bias, first.bias[:32], rtol=0, atol=0)
+
+
+@cuda
+@pytest.mark.parametrize('grouped_first', [False, True])
+@pytest.mark.parametrize('embeddings', [False, True])
+@pytest.mark.parametrize('reference_mode', ['native', 'fp32_bias'])
+def test_tabpack_integration(grouped_first, embeddings, reference_mode):
+    model, opt, backend, control, control_opt = _make_tabpack_pair(
+        grouped_first, embeddings
+    )
+    ids = backend.ids
 
     def run():
         num = torch.randn(len(ids), 17, 3, device='cuda')
         cat = torch.randint(3, (len(ids), 17, 1), device='cuda')
-        with torch.autocast('cuda', dtype=torch.bfloat16):
+        with ExitStack() as hooks, torch.autocast('cuda', dtype=torch.bfloat16):
+            if reference_mode == 'fp32_bias':
+                for block in control.backbone.blocks[0 if grouped_first else 1 :]:
+                    hooks.enter_context(
+                        block.linear.register_forward_hook(_fp32_bias_reference)
+                    )
             y = model(num, cat)
             expected = control(num, cat)
         torch.testing.assert_close(y, expected, atol=0.04, rtol=0.04)
         y.float().sum().backward()
         expected.float().sum().backward()
-        for p, q in zip(model.output.parameters(), control.output.parameters()):
+        for p, q in zip(
+            model.output.parameters(), control.output.parameters(), strict=True
+        ):
             torch.testing.assert_close(p.grad, q.grad, atol=0.1, rtol=0.04)
         opt.step()
         control_opt.step()
         backend.sync()
-        for p, q in zip(model.parameters(), control.parameters()):
+
+        # Native autocast can change ReLU gates. Compare its actual predictions
+        # after both updates, and check every parameter with matched rounding.
+        if reference_mode == 'native':
+            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+                torch.testing.assert_close(
+                    model(num, cat), control(num, cat), atol=0.04, rtol=0.04
+                )
+            actual, reference = model.output, control.output
+        else:
+            actual, reference = model, control
+        for p, q in zip(actual.parameters(), reference.parameters(), strict=True):
             torch.testing.assert_close(p, q, atol=0.004, rtol=0.03)
-        model.zero_grad()
-        control.zero_grad()
-        opt.zero_grad()
-        control_opt.zero_grad()
 
     run()
+    model.zero_grad()
+    control.zero_grad()
+    opt.zero_grad()
+    control_opt.zero_grad()
+
     # Remove a candidate through the same public framework mechanism as training.
     remove = torch.tensor([1], device='cuda')
     mapping = model.remove(pack_idx=remove)
@@ -371,7 +591,31 @@ def test_tabpack_integration(grouped_first, embeddings):
     )
     ids[:] = [0, 2]
     run()
+
+    # Zero gradients still advance Adam, while missing gradients skip the update.
+    if grouped_first:
+        opt.zero_grad(False)
+    else:
+        opt.zero_grad(set_to_none=False)
+    grouped = backend.grouped_optimizers
+    params = list(model.output.parameters()) + [
+        p for g in grouped for p in (g.weight, g.bias)
+    ]
+    assert all(p.grad is not None and not p.grad.any() for p in params)
+    steps = [g.bias_steps[0].item() for g in grouped]
+    opt.step()
+    assert [g.bias_steps[0].item() for g in grouped] == [s + 1 for s in steps]
+    opt.zero_grad()
+    assert all(p.grad is None for p in params)
+    opt.step()
+    assert [g.bias_steps[0].item() for g in grouped] == [s + 1 for s in steps]
+
     backend.remove()
+    assert model.backbone.forward == backend.original_forward
+    assert opt.step == backend.original_step
+    assert opt.zero_grad == backend.original_zero
+    assert not backend.dirty
+    assert not (backend.cache or backend.input_transfers or backend.models)
 
 
 def test_model_is_self_contained():

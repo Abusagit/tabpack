@@ -1,6 +1,7 @@
 """Grouped Muon/AdamW for dense matrices in stable fixed slots (CUDA prototype)."""
 
 import math
+from functools import partial
 from typing import Any
 
 import torch
@@ -8,14 +9,14 @@ import triton as _triton
 import triton.language as _tl
 from torch import nn
 
-from tabpack_experimental.optimizer_kernels import _norm_partials, _normalize
+from tabpack_experimental.optimizer_kernels import _normalize
 
 triton: Any = _triton
 tl: Any = _tl
 
 
 @triton.jit
-def _prepare(W, G, M, U, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constexpr):
+def _prepare(W, G, M, U, P, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constexpr):
     t = tl.program_id(0)
     i = tl.load(T + 2 * t)
     chunk = tl.load(T + 2 * t + 1)
@@ -32,8 +33,13 @@ def _prepare(W, G, M, U, D, T, H, BLOCK: tl.constexpr, NESTEROV: tl.constexpr):
     update = grad + (new - grad) * momentum if NESTEROV else new
     param = tl.load(W + off + j, valid, 0)
     tl.store(M + off + j, new, valid)
-    tl.store(U + off + j, update, valid)
+    # Sum squares of the same BF16 values that normalization will read.
+    rounded = update.to(tl.bfloat16)
+    tl.store(U + off + j, rounded, valid)
     tl.store(W + off + j, param * (1.0 - lr * decay), valid)
+    partial = tl.load(D + 5 * i + 3)
+    x = tl.where(valid, rounded.to(tl.float32), 0.0)
+    tl.store(P + partial + chunk, tl.sum(x * x, 0))
 
 
 @triton.jit
@@ -141,6 +147,15 @@ def _adam_bias(B, G, M, V, STEP, D, ACTIVE, H, BLOCK: tl.constexpr):
         param - (lr / correction1) * m / (tl.sqrt(v) / tl.sqrt(correction2) + eps),
         valid,
     )
+
+
+def _validate_gradients(weight, bias):
+    for parameter in (weight, bias):
+        grad = parameter.grad
+        if grad is not None and (
+            grad.layout != torch.strided or not grad.is_contiguous()
+        ):
+            raise ValueError('Expected contiguous dense gradients')
 
 
 class GroupedFixedMuonAdamW:
@@ -323,20 +338,27 @@ class GroupedFixedMuonAdamW:
             )
         return self.cache[active]
 
-    @torch.no_grad()
     def step(self, active):
+        apply = self.prepare_step(active)
+        if apply is not None:
+            apply()
+
+    def prepare_step(self, active):
+        """Return an update to run after all participating layers have validated."""
         if '_rectangular' in self.__dict__:
-            return self._rectangular.step(active)
+            return self._rectangular.prepare_step(active)
         if (self.weight.data_ptr(), self.bias.data_ptr()) != self._ptr:
             raise RuntimeError('Fixed-slot storage changed; rebuild the optimizer')
         ids, chunks, tiles = self._tasks(active)
         if not len(ids):
-            return
+            return None
+        _validate_gradients(self.weight, self.bias)
+        return partial(self._apply_step, ids, chunks, tiles)
+
+    @torch.no_grad()
+    def _apply_step(self, ids, chunks, tiles):
         if self.weight.grad is not None:
-            if self.weight.grad.is_sparse or not self.weight.grad.is_contiguous():
-                raise ValueError('Expected contiguous dense weight gradient')
             prepare: Any = _prepare
-            partial: Any = _norm_partials
             finish: Any = _finish_norm
             normalize: Any = _normalize
             mm: Any = _mm
@@ -346,6 +368,7 @@ class GroupedFixedMuonAdamW:
                 self.weight.grad,
                 self.momentum,
                 self.u,
+                self.partials,
                 self.desc,
                 chunks,
                 self.hyper,
@@ -355,9 +378,6 @@ class GroupedFixedMuonAdamW:
                 enable_fp_fusion=False,
             )
             torch.autograd.graph.increment_version(self.weight)
-            partial[(len(chunks),)](
-                self.u, self.partials, self.norm_desc, chunks, 2048, num_warps=4
-            )
             finish[(len(ids),)](
                 self.partials,
                 self.norms,
@@ -430,8 +450,6 @@ class GroupedFixedMuonAdamW:
                 enable_fp_fusion=False,
             )
         if self.bias.grad is not None:
-            if self.bias.grad.is_sparse or not self.bias.grad.is_contiguous():
-                raise ValueError('Expected contiguous dense bias gradient')
             adam: Any = _adam_bias
             adam[(len(ids),)](
                 self.bias,

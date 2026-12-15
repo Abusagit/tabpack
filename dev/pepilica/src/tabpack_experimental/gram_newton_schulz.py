@@ -1,7 +1,5 @@
 """Run rectangular Muon's Newton-Schulz polynomial in Gram space."""
 
-from collections import OrderedDict
-
 import torch
 import triton
 import triton.language as tl
@@ -34,28 +32,21 @@ class GramNewtonSchulz:
         self.descriptors = descriptors
         self.q = torch.empty_like(scratch)
         self.spare = torch.empty_like(scratch)
-        self._tasks = OrderedDict()
 
-    def _initialize_tasks(self, active):
-        if active not in self._tasks:
-            tasks = [
-                (i, j)
-                for i in active
-                for j in range(0, min(self.shapes[i]) ** 2, _DIAGONAL_BLOCK)
-            ]
-            self._tasks[active] = torch.tensor(
-                tasks, device=self.q.device, dtype=torch.int64
-            ).reshape(-1, 2)
-            if len(self._tasks) > 32:
-                self._tasks.popitem(last=False)
-        self._tasks.move_to_end(active)
-        return self._tasks[active]
+    def make_tasks(self, active):
+        tasks = [
+            (i, j)
+            for i in active
+            for j in range(0, min(self.shapes[i]) ** 2, _DIAGONAL_BLOCK)
+        ]
+        return torch.tensor(tasks, device=self.q.device, dtype=torch.int64).reshape(
+            -1, 2
+        )
 
-    def run(self, x, y, r, z, *, active, form_gram, square, product, steps):
+    def run(self, x, y, r, z, *, tasks, form_gram, square, product, steps):
         if steps == 0:
             return x
         a, b, c = MUON_NS_COEFFICIENTS
-        tasks = self._initialize_tasks(active)
         # With R = X X^T and P = aI + bR + cR**2, update R as P R P and
         # accumulate P into Q. Apply Q to X only at a segment boundary.
         first_segment = min(steps, _RESTART)

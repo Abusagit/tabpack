@@ -238,22 +238,36 @@ class ActiveTabPackBackend:
         self.calls += 1
         return _Unpack.apply(output, transfer)
 
-    def step(self, *args, **kwargs):
-        result = self.original_step(*args, **kwargs)
-        for (_, _, layer), opt in zip(self.layers, self.grouped_optimizers):
+    def step(self, closure=None):
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        # Validate every routed layer before the native head or any block updates.
+        updates = []
+        for (_, _, layer), opt in zip(
+            self.layers, self.grouped_optimizers, strict=True
+        ):
             active = (
                 tuple(self.ids)
                 if layer is None
                 else tuple(i for i in self.ids if self.depths[i] > layer)
             )
-            opt.step(active)
-        self.dirty = True
-        return result
+            update = opt.prepare_step(active)
+            if update is not None:
+                updates.append(update)
 
-    def zero_grad(self, *args, **kwargs):
-        result = self.original_zero(*args, **kwargs)
+        result = self.original_step()
+        # An exception in a later kernel must not hide earlier writes from sync().
+        self.dirty = True
+        for update in updates:
+            update()
+        return result if closure is None else loss
+
+    def zero_grad(self, set_to_none=True):
+        result = self.original_zero(set_to_none=set_to_none)
         for opt in self.grouped_optimizers:
-            opt.zero_grad()
+            opt.zero_grad(set_to_none=set_to_none)
         return result
 
     @torch.no_grad()
@@ -286,6 +300,12 @@ class ActiveTabPackBackend:
         self.syncs += 1
 
     def remove(self):
+        """Finalize training by syncing weights and restoring the native methods.
+
+        The runner calls this during teardown. Grouped parameters and their
+        optimizer state are not reattached to the native optimizer. Build a new
+        optimizer before resuming native training.
+        """
         self.sync()
         self.model.backbone.forward = self.original_forward
         self.optimizer.step, self.optimizer.zero_grad = (

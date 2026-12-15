@@ -54,7 +54,7 @@ def active_slot_mm(
             0,
         )
         acc += tl.dot(x, w.to(x.dtype))
-    bias = tl.load(B + bias_col + cols, cols < width, 0).to(X.dtype.element_ty)
+    bias = tl.load(B + bias_col + cols, cols < width, 0).to(tl.float32)
     offsets = rows[:, None] * STRIDE + col + cols[None, :]
     valid = (rows[:, None] < BATCH) & (cols[None, :] < width)
     store_mlp_output(Y, ReluMask, Keep, Seed, acc + bias[None, :], offsets, valid, col)

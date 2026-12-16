@@ -188,11 +188,11 @@ def active_slot_db(
 class ActiveSlotPlan:
     """Metadata for an active-only layout and a layer's participating members."""
 
-    def __init__(self, widths, batch, active, participating, device, tile=64):
+    def __init__(
+        self, widths, batch, active, participating, device, tile=64, slot_index=None
+    ):
         self.batch, self.active = batch, active
         self.stride = sum(widths[i] for i in active)
-        self.bias_size = sum(widths)
-        self.weight_size = sum(w * w for w in widths)
         self.tile = tile
         columns = {}
         offset = 0
@@ -202,8 +202,10 @@ class ActiveSlotPlan:
         desc, col, weight = [], 0, 0
         for i, w in enumerate(widths):
             desc.append((columns.get(i, 0), weight, w, col))
-            col += w
-            weight += w * w
+            if slot_index is None or i in slot_index:
+                col += w
+                weight += w * w
+        self.bias_size, self.weight_size = col, weight
         forward = [
             (i, m, n)
             for i in participating
@@ -236,7 +238,8 @@ class ActiveFixedSlotMLP(nn.Module):
     """Routed [batch, sum(active widths)] MLP with optional grouped input layer.
 
     Depths count square hidden blocks. With input_widths, a rectangular block
-    precedes them. Only active candidates execute; parameter slots remain fixed.
+    precedes them. Each square block stores permanent slots only for candidates
+    whose depth includes it. Shallower active candidates carry their inputs.
     """
 
     def __init__(
@@ -316,9 +319,15 @@ class ActiveFixedSlotMLP(nn.Module):
         )
         self.blocks = nn.ModuleList(
             GroupedMLPBlock(
-                self.widths, self.widths, epilogue=square_epilogue, **options
+                self.widths,
+                self.widths,
+                slot_ids=tuple(
+                    i for i, depth in enumerate(self.depths) if depth > layer
+                ),
+                epilogue=square_epilogue,
+                **options,
             )
-            for _ in range(count)
+            for layer in range(count)
         )
         self._repack_indices = OrderedDict()
 
@@ -351,12 +360,10 @@ class ActiveFixedSlotMLP(nn.Module):
         if device is not None and torch.device(device) != self._parameter().device:
             raise ValueError('Plans must use the parameter device')
         return [
-            module.prepare(
-                self.batch, active, tuple(i for i in active if self.depths[i] > layer)
-            )
-            if any(self.depths[i] > layer for i in active)
+            module.prepare(self.batch, active, selected)
+            if (selected := module.participants(active))
             else None
-            for layer, module in enumerate(self.blocks)
+            for module in self.blocks
         ]
 
     def repack(self, x, source, target):
@@ -405,12 +412,11 @@ class ActiveFixedSlotMLP(nn.Module):
             raise ValueError(
                 'Expected contiguous FP16/BF16 input matching the routed layout'
             )
-        selected = [
-            tuple(i for i in active if self.depths[i] > layer)
-            for layer in range(len(self.blocks))
-        ]
         calls = [] if self.input_layer is None else [(self.input_layer, active)]
-        calls += [(block, ids) for block, ids in zip(self.blocks, selected) if ids]
+        for block in self.blocks:
+            selected = block.participants(active)
+            if selected:
+                calls.append((block, selected))
         count = sum(
             self.training and any(0 < block.dropout[i] < 1 for i in ids)
             for block, ids in calls

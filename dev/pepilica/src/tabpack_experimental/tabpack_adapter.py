@@ -98,7 +98,8 @@ class ActiveTabPackBackend:
         with torch.no_grad():
             for block, native, layer in self.layers:
                 pieces, biases = [], []
-                for i, (h, d) in enumerate(block.shapes):
+                for i in block.slot_ids:
+                    h, d = block.shapes[i]
                     value = native.weight[i, :h]
                     value = (
                         value.index_select(
@@ -116,10 +117,13 @@ class ActiveTabPackBackend:
                     GroupedFixedMuonAdamW(
                         block.weight,
                         block.bias,
-                        block.shapes,
+                        block.parameter_shapes,
                         **(first_optimizer if layer is None else {'tile': 64}),
                         **{
-                            k: [h['optimizer'][k] for h in hyperparameters]
+                            k: [
+                                hyperparameters[i]['optimizer'][k]
+                                for i in block.slot_ids
+                            ]
                             for k in ('muon_lr', 'adamw_lr', 'weight_decay')
                         },
                     )
@@ -245,14 +249,11 @@ class ActiveTabPackBackend:
 
         # Validate every routed layer before the native head or any block updates.
         updates = []
-        for (_, _, layer), opt in zip(
+        for (block, _, _), opt in zip(
             self.layers, self.grouped_optimizers, strict=True
         ):
-            active = (
-                tuple(self.ids)
-                if layer is None
-                else tuple(i for i in self.ids if self.depths[i] > layer)
-            )
+            slots = block.slot_index
+            active = tuple(slots[i] for i in self.ids if i in slots)
             update = opt.prepare_step(active)
             if update is not None:
                 updates.append(update)
@@ -281,13 +282,15 @@ class ActiveTabPackBackend:
             ].linear
             wo, bo = 0, 0
             offsets = []
-            for h, d in block.shapes:
+            for h, d in block.parameter_shapes:
                 offsets.append((wo, bo))
                 wo += h * d
                 bo += h
             for local, i in enumerate(self.ids):
+                if i not in block.slot_index:
+                    continue
                 h, d = block.shapes[i]
-                wo, bo = offsets[i]
+                wo, bo = offsets[block.slot_index[i]]
                 value = block.weight[wo : wo + h * d].view(h, d)
                 if layer is None:
                     native.weight[local, :h].index_copy_(

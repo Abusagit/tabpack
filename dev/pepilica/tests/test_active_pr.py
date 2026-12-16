@@ -27,14 +27,13 @@ def seed():
 def reference(block, x, active, selected):
     weight = block.weight.detach().clone().requires_grad_()
     bias = block.bias.detach().clone().requires_grad_()
-    offset, bo, wo = 0, [], []
-    for h, d in block.shapes:
-        wo.append(offset)
-        offset += h * d
-    offset = 0
-    for h in block.output_widths:
-        bo.append(offset)
-        offset += h
+    wo, bo = {}, {}
+    weight_end = bias_end = 0
+    for i in block.slot_ids:
+        h, d = block.shapes[i]
+        wo[i], bo[i] = weight_end, bias_end
+        weight_end += h * d
+        bias_end += h
     pieces = []
     pos = 0
     for i in active:
@@ -625,6 +624,94 @@ def test_model_is_self_contained():
     assert model.input_layer.shapes == ((32, 11), (64, 47))
     assert len(model.blocks) == 2
     assert ActiveFixedSlotMLP.__bases__ == (nn.Module,)
+
+
+def test_depth_aware_storage():
+    model = ActiveFixedSlotMLP(
+        (32, 64, 16), 17, (1, 0, 2), device='meta', input_widths=(11, 47, 9)
+    )
+    assert model.input_layer.slot_ids == (0, 1, 2)
+    first, second = model.blocks
+    assert first.slot_ids == (0, 2)
+    assert second.slot_ids == (2,)
+    assert first.weight.numel() == 32**2 + 16**2
+    assert first.bias.numel() == 32 + 16
+    assert second.weight.numel() == 16**2
+    assert second.bias.numel() == 16
+    with pytest.raises(ValueError, match='no parameter slot'):
+        first.prepare(17, (0, 1), participating=(1,))
+    shallow = ActiveFixedSlotMLP((32, 64), 17, (0, 0), device='meta')
+    assert sum(p.numel() for p in shallow.parameters()) == 0
+
+
+@cuda
+@pytest.mark.parametrize('epilogue', ['separate', 'relu_dropout'])
+def test_depth_aware_gradients_after_rerouting(epilogue):
+    widths = (32, 64, 16)
+    model = ActiveFixedSlotMLP(
+        widths,
+        17,
+        (1, 0, 1),
+        device='cuda',
+        dtype=torch.float32,
+        square_epilogue=epilogue,
+    )
+    block = model.blocks[0]
+    ptr = block.weight.data_ptr()
+    for active in ((2, 1, 0), (1, 2), (1,), (0, 2)):
+        model.zero_grad(set_to_none=True)
+        x = torch.randn(
+            17,
+            sum(widths[i] for i in active),
+            device='cuda',
+            dtype=torch.bfloat16,
+            requires_grad=True,
+        )
+        y = model(x, active)
+        dy = torch.randn_like(y)
+        y.backward(dy)
+        assert block.weight.data_ptr() == ptr
+        if active == (1,):
+            assert y is x
+            assert block.weight.grad is None and block.bias.grad is None
+            continue
+        rx = x.detach().clone().requires_grad_()
+        expected, w, b = reference(block, rx, active, (0, 2))
+        expected.backward(dy)
+        torch.testing.assert_close(y, expected, atol=0.03, rtol=0.03)
+        torch.testing.assert_close(x.grad, rx.grad, atol=0.03, rtol=0.03)
+        torch.testing.assert_close(block.weight.grad, w.grad, atol=0.1, rtol=0.05)
+        torch.testing.assert_close(block.bias.grad, b.grad, atol=0.1, rtol=0.05)
+        if 0 not in active:
+            assert not block.weight.grad[: 32**2].any()
+            assert not block.bias.grad[:32].any()
+
+
+@cuda
+@pytest.mark.parametrize('grouped_first', [False, True])
+def test_depth_aware_optimizer_after_removing_owner(grouped_first):
+    model, opt, backend, _, _ = _make_tabpack_pair(grouped_first, False)
+    first, second = backend.grouped_optimizers[-2:]
+    assert first.widths == (32, 16)
+    assert first.momentum.numel() == 32**2 + 16**2
+    assert first.exp_avg.numel() == 32 + 16
+    assert second.widths == (32,)
+    before = _optimizer_snapshot(second)
+    # Only candidate 2 still owns a square block. Its layer-local slot is 1.
+    remove = torch.tensor([0], device='cuda')
+    mapping = model.remove(pack_idx=remove)
+    optim.optimizer_pack_remove(opt, pack_idx=remove, old_to_new_parameters=mapping)
+    backend.ids[:] = [1, 2]
+    for g in (first, second):
+        g.bias.grad = torch.ones_like(g.bias)
+    opt.step()
+    assert first.bias_steps.tolist() == [0, 1]
+    torch.testing.assert_close(_optimizer_snapshot(second), before, rtol=0, atol=0)
+    backend.sync()
+    torch.testing.assert_close(
+        model.backbone.blocks[1].linear.bias[1, :16], first.bias[32:], rtol=0, atol=0
+    )
+    backend.remove()
 
 
 @cuda

@@ -1,7 +1,11 @@
 # Active fixed-slot TabPack
 
 This package contains one experimental model: **`ActiveFixedSlotMLP`**.
-Candidate parameters and optimizer states have compact, permanent slots.
+Each hidden block reserves permanent slots for the candidates whose sampled
+depth includes that block. For example, with hidden depths `[2, 0, 1]`, block 0
+stores candidates 0 and 2, and block 1 stores only candidate 0. The grouped
+input projection stores every candidate. Pruning changes routing and leaves
+the stored slots in place for reactivation.
 Activations use `[batch, sum(active widths)]`; tile descriptors execute only
 selected candidates. Widths, depths and dropout can differ per candidate.
 
@@ -24,8 +28,12 @@ native optimizer steps, the adapter validates all participating grouped
 gradients and prepares the routes, including Gram tasks and reusable split-K
 scratch. A failure during execution can still leave a partial update.
 
-Padded native weights support evaluation and checkpointing. Dense gradients
-and optimizer state still reserve all candidate slots. The runner calls
+Padded native weights support evaluation and checkpointing. Each block uses
+global candidate IDs for activations and local slots for dense gradients and
+optimizer state. When constructing a standalone grouped optimizer, pass
+`block.parameter_shapes` and map active owners through `block.slot_index`.
+Older standalone checkpoints with slots for every candidate need remapping
+for mixed depths. The runner calls
 `ActiveTabPackBackend.remove()` at teardown to sync weights and restore native
 methods. To resume native training, build a new optimizer. The old optimizer
 no longer contains the grouped parameters or their optimizer state.

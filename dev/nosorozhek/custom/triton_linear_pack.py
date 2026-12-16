@@ -13,6 +13,8 @@ from .kernels.linear import grouped_linear
 class TritonGroupedLinearPack(nn.LinearPack):
     """Compute all packed linear layers through one Triton tile stream."""
 
+    enable_dense_input_optimization = False
+
     block_m = 64
     block_n = 64
     block_k = 64
@@ -73,6 +75,7 @@ class TritonGroupedLinearPack(nn.LinearPack):
             self.weight.shape,
             self.block_m,
             self.block_n,
+            self.enable_dense_input_optimization,
             versions,
         )
         if self._prefix_layout_key != key or any(
@@ -92,8 +95,9 @@ class TritonGroupedLinearPack(nn.LinearPack):
                 0 < o <= self.max_out_features for o in out_values
             ):
                 raise ValueError('Packed feature counts exceed the linear layout')
-            in_sizes = torch.full_like(in_sizes, self.max_in_features)
-            in_values = [self.max_in_features] * self.pack_size
+            if not self.enable_dense_input_optimization:
+                in_sizes = torch.full_like(in_sizes, self.max_in_features)
+                in_values = [self.max_in_features] * self.pack_size
 
             def prefix(rows: int | list[int], columns: list[int]) -> tuple[Tensor, int]:
                 values = [0]

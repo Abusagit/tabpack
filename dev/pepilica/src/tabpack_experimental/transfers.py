@@ -7,6 +7,8 @@ import triton
 import triton.language as tl
 from torch.autograd.function import once_differentiable
 
+TRANSFER_BLOCK = 1024
+
 
 @triton.jit(
     do_not_specialize=['S0', 'S1', 'S2', 'ROW_STRIDE'],
@@ -78,7 +80,8 @@ class MatrixTransfer:
         for member, (rows, columns) in enumerate(shapes):
             descs.append((total, rows, columns))
             tasks.extend(
-                (member, chunk) for chunk in range(triton.cdiv(rows * columns, 1024))
+                (member, chunk)
+                for chunk in range(triton.cdiv(rows * columns, TRANSFER_BLOCK))
             )
             total += rows * columns
         self.size = total
@@ -99,7 +102,7 @@ class MatrixTransfer:
             self.tasks,
             *source.stride(),
             self.row_stride,
-            1024,
+            TRANSFER_BLOCK,
         )
         return output
 
@@ -107,8 +110,14 @@ class MatrixTransfer:
         output = torch.empty(self.padded_shape, dtype=dtype, device=source.device)
         _, rows, columns = self.padded_shape
         kernel: Any = _unpack_matrix
-        kernel[(triton.cdiv(rows * columns, 1024), self.padded_shape[0])](
-            source, output, self.descriptors, rows, columns, self.row_stride, 1024
+        kernel[(triton.cdiv(rows * columns, TRANSFER_BLOCK), self.padded_shape[0])](
+            source,
+            output,
+            self.descriptors,
+            rows,
+            columns,
+            self.row_stride,
+            TRANSFER_BLOCK,
         )
         return output
 
@@ -126,7 +135,8 @@ class ActivationTransfer(MatrixTransfer):
         for member, (rows, columns) in enumerate(shapes):
             descriptors.append((offset, rows, columns))
             tasks.extend(
-                (member, chunk) for chunk in range(triton.cdiv(rows * columns, 1024))
+                (member, chunk)
+                for chunk in range(triton.cdiv(rows * columns, TRANSFER_BLOCK))
             )
             offset += columns
         self.descriptors = torch.tensor(descriptors, dtype=torch.int64, device=device)

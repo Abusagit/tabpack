@@ -96,6 +96,7 @@ class FixedSlotGemm:
         beta=0.0,
         round_output=False,
         relu_mask=None,
+        relu=False,
         dropout_keep=None,
         dropout_seed=None,
     ):
@@ -128,6 +129,7 @@ class FixedSlotGemm:
                 relu_mask,
                 dropout_keep,
                 dropout_seed,
+                relu or relu_mask is not None,
                 num_warps=4,
             )
         return out

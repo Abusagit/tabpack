@@ -15,12 +15,15 @@ def dropout_scale(q, offsets, Seed):
 
 
 @triton.jit
-def store_mlp_output(Out, ReluMask, Keep, Seed, values, offsets, valid, column_start):
-    if ReluMask is not None or Keep is not None:
+def store_mlp_output(
+    Out, ReluMask, Keep, Seed, values, offsets, valid, column_start, RELU: tl.constexpr
+):
+    if RELU or Keep is not None:
         # Preserve the rounding of the separate linear output.
         values = values.to(Out.dtype.element_ty).to(tl.float32)
         if ReluMask is not None:
             tl.store(ReluMask + offsets, values > 0, valid)
+        if RELU:
             values = tl.maximum(values, 0)
         if Keep is not None:
             keep, scale = dropout_scale(tl.load(Keep + column_start), offsets, Seed)
@@ -47,6 +50,7 @@ def grouped_dot(
     ReluMask,
     Keep,
     Seed,
+    RELU: tl.constexpr,
 ):
     task = tl.program_id(0)
     problem = tl.load(Tasks + task * 3)
@@ -93,4 +97,4 @@ def grouped_dot(
         accumulator += BETA * tl.load(Addend + offsets, valid, 0).to(tl.float32)
     if ROUND_OUTPUT:
         accumulator = accumulator.to(A.dtype.element_ty)
-    store_mlp_output(C, ReluMask, Keep, Seed, accumulator, offsets, valid, co)
+    store_mlp_output(C, ReluMask, Keep, Seed, accumulator, offsets, valid, co, RELU)

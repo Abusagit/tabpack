@@ -47,8 +47,8 @@ def _forward(
     CATEGORICAL_CHANNEL_STRIDE: tl.constexpr,
     BLOCK_SIZE: tl.constexpr,
 ):
-    model_idx = tl.program_id(0)
-    output_offsets = tl.program_id(1) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    model_idx = tl.program_id(1)
+    output_offsets = tl.program_id(0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
     output_width = NUM_FEATURES * MAX_EMBEDDING_SIZE + CATEGORICAL_WIDTH
     batch_indices, output_channels = (
         output_offsets // output_width,
@@ -122,6 +122,7 @@ def _forward(
     key=[
         'BATCH_SIZE', 'NUM_FEATURES', 'MAX_EMBEDDING_SIZE', 'CATEGORICAL_WIDTH',
         'INPUT_MODEL_STRIDE', 'INPUT_BATCH_STRIDE', 'INPUT_FEATURE_STRIDE',
+        'GRAD_MODEL_STRIDE', 'GRAD_BATCH_STRIDE', 'GRAD_CHANNEL_STRIDE',
         'BATCH_TILE_SIZE', 'EMBEDDING_BLOCK_SIZE', 'NEED_INPUT_GRAD',
     ],
 )
@@ -142,6 +143,9 @@ def _backward(
     INPUT_MODEL_STRIDE: tl.constexpr,
     INPUT_BATCH_STRIDE: tl.constexpr,
     INPUT_FEATURE_STRIDE: tl.constexpr,
+    GRAD_MODEL_STRIDE: tl.constexpr,
+    GRAD_BATCH_STRIDE: tl.constexpr,
+    GRAD_CHANNEL_STRIDE: tl.constexpr,
     NUM_BATCH_TILES: tl.constexpr,
     BATCH_TILE_SIZE: tl.constexpr,
     EMBEDDING_BLOCK_SIZE: tl.constexpr,
@@ -190,10 +194,10 @@ def _backward(
     )
     output_grads = tl.load(
         output_grad_ptr
-        + (model_idx * BATCH_SIZE + batch_indices[:, None])
-        * (NUM_FEATURES * MAX_EMBEDDING_SIZE + CATEGORICAL_WIDTH)
-        + feature_idx * embedding_size
-        + embedding_channels[None, :],
+        + model_idx * GRAD_MODEL_STRIDE
+        + batch_indices[:, None] * GRAD_BATCH_STRIDE
+        + (feature_idx * embedding_size + embedding_channels[None, :])
+        * GRAD_CHANNEL_STRIDE,
         (batch_indices[:, None] < BATCH_SIZE)
         & (embedding_channels[None, :] < embedding_size),
         0,
@@ -373,12 +377,12 @@ class _CompactCosine(torch.autograd.Function):
         if batch_size and num_features:
             def grid(meta):
                 return (
-                    pack_size,
                     triton.cdiv(
                         batch_size * (num_features * max_embedding_size
                                       + categorical_width),
                         meta['BLOCK_SIZE'],
                     ),
+                    pack_size,
                 )
 
             _forward[grid](
@@ -415,10 +419,9 @@ class _CompactCosine(torch.autograd.Function):
             ctx.categorical_width,
         )
         needs_input_grad = ctx.needs_input_grad[0]
-        output_grads = grad_output.contiguous()
         if not batch_size or not num_features:
             categorical_grads = (
-                output_grads[..., :categorical_width]
+                grad_output[..., :categorical_width]
                 if ctx.needs_input_grad[6]
                 else None
             )
@@ -453,7 +456,7 @@ class _CompactCosine(torch.autograd.Function):
             phases,
             affine_scales,
             embedding_sizes,
-            output_grads,
+            grad_output,
             input_grads,
             partial_grads,
             batch_size,
@@ -461,6 +464,7 @@ class _CompactCosine(torch.autograd.Function):
             max_embedding_size,
             categorical_width,
             *inputs.stride(),
+            *grad_output.stride(),
             num_batch_tiles,
             batch_tile_size,
             triton.next_power_of_2(max_embedding_size),
@@ -488,7 +492,7 @@ class _CompactCosine(torch.autograd.Function):
             categorical_columns = num_features * embedding_sizes[
                 :, None, None
             ] + torch.arange(categorical_width, device=inputs.device)
-            categorical_grads = output_grads.gather(
+            categorical_grads = grad_output.gather(
                 -1, categorical_columns.expand(-1, batch_size, -1)
             )
         return (

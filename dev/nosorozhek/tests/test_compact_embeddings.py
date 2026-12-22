@@ -116,9 +116,9 @@ def test_embedding_multitile_gradients(device):
     )
     actual = custom_module.forward_compact(numerical_inputs[1], categorical_inputs[1])
     torch.testing.assert_close(actual, expected, rtol=2e-4, atol=2e-5)
-    upstream_gradient = torch.randn(3, 65, actual.shape[-1] * 2, device=device)[
-        ..., ::2
-    ]
+    upstream_gradient = torch.randn(6, actual.shape[-1] * 2, 130, device=device)[
+        ::2, ::2, ::2
+    ].transpose(1, 2)
     expected.backward(upstream_gradient)
     actual.backward(upstream_gradient)
     reference_tensors = [
@@ -138,6 +138,18 @@ def test_embedding_multitile_gradients(device):
             rtol=3e-4,
             atol=3e-4,
         )
+
+
+def test_embedding_forward_grid_boundary(device):
+    module = TritonCosineEmbeddingsPack(
+        256, 64, init_scale=1.0, pack_size=1
+    ).to(device)
+    randomize(module)
+    x = torch.randn(1, 1024, 256, device=device)
+    with torch.no_grad():
+        actual = module.forward_compact(x)
+        expected = reference_compact(module, x)
+    torch.testing.assert_close(actual, expected, rtol=2e-4, atol=2e-5)
 
 
 @pytest.mark.parametrize('mutation', ['replace', 'remove', 'select', 'state_dict'])

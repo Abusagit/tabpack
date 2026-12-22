@@ -549,3 +549,22 @@ python -m common.run CONFIG --epoch 1 --wait 20 --warmup 3 --steps 20 \
 ```
 
 This is a speed check, not a quality/convergence experiment.
+
+### Fused Muon training variant
+
+Use `--variant fused-muon` to enable grouped Muon and reuse the momentum and
+update tensors computed during padding validation. This keeps more temporary
+tensors alive until the step applies the updates. All groups are checked before
+any parameter changes.
+
+For indexed CUDA training with BF16 autocast and cosine embeddings, the variant
+also uses Triton to fuse the embeddings and first linear projection. The backward
+pass recomputes embeddings in tiles. Unsupported layouts and evaluation use the
+standard model path. Maps Routing has no numerical embeddings, so only the
+optimizer changes. Use eager execution and the grouped Muon prerequisites above.
+
+```bash
+python -m common.run common/configs/homecredit.json --variant fused-muon \
+    --profile timing --epoch 1 --wait 3 --warmup 3 --steps 12 \
+    --num-steps 18 --stop-after-profile
+```

@@ -2,7 +2,8 @@
 
     python -m common.run CONFIG.json [--mode train|infer] [--profile MODE]
                          [--epoch E] [--wait M] [--warmup Y] [--steps N] [--repeat X]
-                         [--out DIR] [--max-epochs K] [--variant native|compiled]
+                         [--out DIR] [--max-epochs K]
+                         [--variant native|compiled|fused-muon]
 
 See common/README.md for the full instructions, nsys/ncu wrappers and outputs.
 """
@@ -52,7 +53,22 @@ def _compiled(kwargs: dict) -> dict:
     }
 
 
-VARIANTS = {'native': _native, 'compiled': _compiled}
+def _fused_muon(kwargs: dict) -> dict:
+    """Reuse grouped updates and fuse the first projection for cosine embeddings."""
+    if any(kwargs.get(k) for k in COMPILE_KEYS):
+        raise ValueError('fused-muon requires eager training')
+    return {
+        **kwargs,
+        'optimizer': {
+            **kwargs['optimizer'],
+            'muon_backend': 'grouped',
+            'reuse_grouped_preflight': True,
+        },
+        'model': {**kwargs['model'], 'fuse_cosine_linear': True},
+    }
+
+
+VARIANTS = {'native': _native, 'compiled': _compiled, 'fused-muon': _fused_muon}
 
 
 class _ProfileFinished(Exception):

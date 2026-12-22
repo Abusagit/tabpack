@@ -47,8 +47,9 @@ def test_padded_backend_preserves_subclass_hook(backend):
 @pytest.mark.parametrize('nesterov', [False, True])
 @pytest.mark.parametrize('initialized', [False, True])
 @pytest.mark.parametrize('bad_source', ['grad', 'momentum'])
+@pytest.mark.parametrize('reuse', [False, True])
 def test_padding_failure_preserves_entire_optimizer(
-    inplace, nesterov, initialized, bad_source
+    inplace, nesterov, initialized, bad_source, reuse
 ):
     if bad_source == 'momentum' and not initialized:
         pytest.skip('no momentum exists before the first step')
@@ -70,6 +71,7 @@ def test_padding_failure_preserves_entire_optimizer(
         allow_inplace_grad_mutation=inplace,
         muon_nesterov=nesterov,
         muon_backend='grouped',
+        reuse_grouped_preflight=reuse,
     )
     for layer in layers:
         layer.weight.grad = torch.ones_like(layer.weight)
@@ -140,3 +142,44 @@ def test_odd_shapes_and_reused_active_sets(monkeypatch, shape, strategy):
         plan = runtime.plan
         for i in set(range(3)) - set(range(3) if members is None else members):
             assert actual[i].count_nonzero() == 0
+
+
+@pytest.mark.parametrize('inplace', [False, True])
+@pytest.mark.parametrize('nesterov', [False, True])
+def test_preflight_reuse_matches_grouped(monkeypatch, inplace, nesterov):
+    # Isolate update preparation from the CUDA Newton-Schulz extension.
+    monkeypatch.setattr(
+        GroupedNewtonSchulz,
+        '__call__',
+        lambda self, update, *args, **kwargs: update.clone(),
+    )
+    layer = nn.LinearPack(97, [4, 8], bias=False, pack_size=2)
+    pairs = []
+    for reuse in (False, True):
+        module = copy.deepcopy(layer)
+        group = optim.MuonAdamWPack.make_muon_parameter_group(
+            module, grouped_rectangular=True
+        )
+        opt = optim.MuonAdamWPack(
+            [group],
+            adamw_lr=0.001,
+            muon_lr=0.01,
+            weight_decay=0.1,
+            pack_size=2,
+            allow_inplace_grad_mutation=inplace,
+            muon_nesterov=nesterov,
+            muon_backend='grouped',
+            reuse_grouped_preflight=reuse,
+        )
+        pairs.append((module.weight, opt))
+    for _ in range(3):
+        grad = torch.randn_like(layer.weight)
+        grad[0, 4:] = 0
+        results = []
+        for weight, opt in pairs:
+            weight.grad = grad.clone()
+            opt.step()
+            results.append(
+                (weight, weight.grad, opt.state[weight]['muon_momentum_buffer'])
+            )
+        torch.testing.assert_close(*results, rtol=0, atol=0)

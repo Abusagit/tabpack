@@ -276,9 +276,102 @@ batches (one pass with `--steps 0`). `report.json` records the `max_epochs` used
 |---|---|---|
 | `none` | plain run, no hooks | `report.json` (wall time, peak memory) |
 | `timing` (default) | CUDA events around each phase | `report.json → train_profile.phase_ms` (median, mean and total ms per phase) |
-| `torch` | `torch.profiler` with `tabpack/<phase>` ranges | `trace.json` (open in https://perfetto.dev or `chrome://tracing`), `operators.txt`, `trace-summary.json` (kernels per phase) |
-| `memory` | peak allocated memory per phase (synchronises, so don't use it for timing) | `report.json → phase_memory_mib` |
+| `torch` | `torch.profiler` with `tabpack/<phase>` ranges | `trace.json` (open in https://perfetto.dev), `operators.txt`, `operator-memory.csv` with memory tracking on, and `trace-summary.json` if the optional summary helper is available |
+| `memory` | Allocator samples per step and phase. Synchronizes CUDA, so time separately. | `phase_memory_mib` and `memory_samples_mib` under `train_profile` or `infer_profile` in `report.json` |
 | `nvtx` | NVTX `tabpack.<phase>` ranges plus `cudaProfilerStart/Stop` around the window (or, with `--capture-phase P`, around phase P only); use it under nsys or ncu (see below) | whatever nsys or ncu writes |
+
+### Backbone padding and training memory
+
+Use the same config and schedule for two separate runs. Run from the repository
+root on a CUDA machine with the dependencies installed.
+
+```bash
+for profile in timing memory; do
+    python -m common.run common/configs/homecredit_1024.json \
+        --profile "$profile" --sparsity --epoch 1 --warmup 3 --steps 10 \
+        --stop-after-profile --out ".cache/homecredit_1024-$profile"
+done
+```
+
+`--sparsity` samples the live pack at the first recorded training step in each
+profiled epoch. Reading the shape buffers synchronizes CUDA before the phase
+events, so leave this flag off for clean wall-clock measurements. Each entry
+in `train_profile.backbone_sparsity` reports a one-based epoch, zero-based
+training step, pack size, per-block values and totals. For each measure,
+`padding_fraction` is `1 - active / capacity` or null for zero capacity.
+
+| Measure | Padded reference |
+|---|---|
+| `weights` | All physical backbone linear weight slots, including unused depths |
+| `gemm_macs_per_row` | Forward multiply-accumulates per batch row. Indexed execution skips members past their last block. Dense execution includes all members. |
+| `muon_macs_per_iteration` | One standard Newton–Schulz iteration on all padded matrices. A matrix with short side m and long side n costs 2m²n + m³ multiply-accumulates. |
+
+These are structural estimates. They exclude biases, embedding parameters and
+the output head. Logical input counts include interleaved feature columns.
+Grouped kernels and CUDA Graph replay may execute different work.
+
+#### Plot speed against sparsity
+
+Use Matplotlib and completed timing windows with one sparsity sample per report.
+For example, vary the width distribution while keeping the dataset, batch size,
+GPU and schedule fixed.
+
+```bash
+for config in homecredit homecredit_1024; do
+    python -m common.run "common/configs/$config.json" --profile timing \
+        --sparsity --epoch 1 --warmup 3 --steps 10 --stop-after-profile \
+        --out ".cache/$config-timing"
+done
+python -m common.plot_sparsity --phase total --out .cache/speed.png \
+    --report .cache/homecredit-timing/report.json .cache/homecredit_1024-timing/report.json
+```
+
+`--phase total` plots steps/s against weight padding. It divides 1,000 by the
+sum of mean times in ms for the six training phases, excluding evaluation and
+time between phases. For mean ms per step, use `forward` or `backward` against
+forward GEMM padding, or `optimizer` against standard Muon padding.
+
+For speedups, repeat `--pair` with matched baseline and candidate reports from
+the same GPU. Each point uses the ratio of phase medians, or the ratio of
+summed phase means for `total`.
+
+```bash
+python -m common.plot_sparsity --phase optimizer --out .cache/speedup.png \
+    --pair .cache/homecredit_1024-timing/report.json .cache/homecredit-grouped/report.json
+```
+
+#### Locate memory spikes
+
+`train_peak_allocated_mib` and `train_peak_reserved_mib` cover the entire
+training call, including steps outside the profiling window. The memory
+profile reports per-phase peaks in `max_peak` and `max_reserved_peak`.
+`memory_samples_mib` lists each completed phase in order with epoch, step,
+cycle, allocated and reserved MiB before, at peak and after, inactive split
+MiB after the phase, and the number of allocation retries during the phase.
+Reserved memory includes cached blocks. A large gap alone does not establish
+fragmentation or a CUDA Graph leak.
+
+If training raises a CUDA out-of-memory error, the runner attempts to write
+`oom.json` in the output directory before propagating the exception. It includes
+the exception, Python traceback, allocator counters and last observed phase
+when available. Counters collected after the error may reflect freed tensors.
+In memory mode, check `failed_epoch`, `failed_step` (zero-based), `failed_phase`
+and `recent_memory_samples_mib` (up to 12 completed phases). Failures between
+phases have no assigned phase. The diagnostic covers training only.
+
+To find the operators behind a spike, trace a short window.
+
+```bash
+python -m common.run common/configs/homecredit_1024.json --profile torch \
+    --epoch 1 --warmup 1 --steps 2 --stop-after-profile --out .cache/homecredit-torch
+```
+
+`operator-memory.csv` lists operators with nonzero net device memory changes
+in bytes, excluding nested operations. It includes start and end times in µs
+and, when available, the profiler step, phase and enclosing operator. Use
+`trace.json` for individual allocations, frees and source stacks. Repeated
+cycles produce `operator-memory-0.csv`, `operator-memory-1.csv` and so on.
+`--no-torch-profile-memory` disables the memory events and CSV.
 
 ### Phases
 

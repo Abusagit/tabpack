@@ -1,126 +1,52 @@
 # Active fixed-slot TabPack
 
-This package contains one experimental model: **`ActiveFixedSlotMLP`**.
-Candidate parameters and optimizer states have compact, permanent slots.
-Activations use `[batch, sum(active widths)]`; tile descriptors execute only
-selected candidates. Widths, depths and dropout can differ per candidate.
+`ActiveFixedSlotMLP` trains mixed-width, mixed-depth ensembles on CUDA with
+Triton. A layer stores one matrix for each candidate that owns it. Each
+batch uses only the active columns, shaped `[batch, sum(active widths)]`.
+Changing the ensemble reroutes work through the same model.
 
-The native TabPack adapter supports two variants:
-
-| Variant | Grouped layers | Native layers |
-|---|---|---|
-| `active_grouped_first` (default) | Rectangular first layer and square hidden layers | Numerical embeddings and output head |
-| `active_square_matrices_only` | Square hidden layers | First block, numerical embeddings and output head |
-
-By default, a packed kernel applies activation, dropout and carry after the
-grouped linear layer. Optional GEMM epilogues fuse ReLU or ReLU plus dropout
-for the first layer and hidden layers independently. Backward replays dropout
-from its seed and computes grouped dX/dW/db.
-
-Grouped Muon updates matrices and AdamW updates biases with per-candidate
-hyperparameters and state. Both square and rectangular Muon kernels compute
-FP32 norm partials from BF16-rounded updates during preparation. Before the
-native optimizer steps, the adapter validates all participating grouped
-gradients and prepares the routes, including Gram tasks and reusable split-K
-scratch. A failure during execution can still leave a partial update.
-
-Padded native weights support evaluation and checkpointing. Dense gradients
-and optimizer state still reserve all candidate slots. The runner calls
-`ActiveTabPackBackend.remove()` at teardown to sync weights and restore native
-methods. To resume native training, build a new optimizer. The old optimizer
-no longer contains the grouped parameters or their optimizer state.
-
-## Code
-
-- `src/tabpack_experimental/active_fixed_slot.py`: model, active layouts,
-  square kernels and repacking.
-- `grouped_mlp_block.py`, `fixed_slot_matrix.py`, `grouped_gemm.py`: shared
-  blocks, rectangular descriptors and runtime GEMM.
-- `grouped_fixed_optimizer.py`, `rectangular_fixed_optimizer.py`,
-  `optimizer_kernels.py`: square/rectangular updates and normalization.
-- `transfers.py`, `tabpack_adapter.py`: native/compact transfers and the
-  two-mode TabPack integration.
-- `benchmark.py`: trace-summary hook for `common.profiling`; no training loop.
-
-Custom kernels target CUDA/Triton. Model implementations do not import from
-`scripts/`. Tile settings are explicit; no kernel monkeypatches are used.
+| Variant | Grouped operations |
+|---|---|
+| `active_grouped_first` (default) | Input projection and hidden layers, with optional compact embeddings and output head |
+| `active_square_matrices_only` | Square hidden layers. TabPack handles the first block and head. |
+| `native` | Unmodified TabPack control |
 
 ## Run
 
-Use the repository's CUDA environment and run from the repository root:
+From the repository root, select an idle GPU and a fresh output directory.
+The wrapper delegates training, data loading and profiling to `common.run`.
 
 ```bash
 export PYTHONPATH="$PWD:$PWD/src:$PWD/dev/pepilica/src${PYTHONPATH:+:$PYTHONPATH}"
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m dev.pepilica.scripts.active_variants \
-  common/configs/california.json --variant active_grouped_first \
+  common/configs/archive/california_diverse_768.json \
+  --fully-fused --compact-embeddings --grouped-head --reclaim-threshold 0.25 \
   --profile none --out .cache/runs/california-active
 ```
 
-Use `active_square_matrices_only` for the native first block. A `native` control
-is also available. Training, data loading and profiling use `common.run` and
-`common.profiling`; this package does not implement another training loop.
-The active variants benchmark training. Use `common.run` for native inference
-and native per-layer timings.
+The default uses separate activation and dropout. `--fully-fused` fuses
+ReLU and dropout into the input and hidden GEMMs. Compact embeddings and
+the grouped head have independent switches. Reclamation permanently
+removes pruned slots. Omit its threshold to retain them.
 
-`scripts/benchmark_active_comparison.py` runs sequential native/active comparisons
-on one GPU, with warmups, timing, memory and trace runs. Use `--help` or
-`--dry-run`; the default measurement epochs are 3 and 21, configurable with
-`--epochs`. Multi-epoch windows require training to proceed through the selected
-epochs, so do not combine them with `--stop-after-profile` or a step budget.
-Example:
+For Maps-routing, use `common/configs/maps_routing.json` and omit
+`--compact-embeddings`. The grouped first layer reads features directly
+by default when it is rectangular, input widths match and there are no
+numerical embeddings. Use `--no-direct-input` to benchmark column packing.
 
-```bash
-.venv/bin/python -m dev.pepilica.scripts.benchmark_active_comparison \
-  --gpu 0 --config common/configs/maps_routing.json \
-  --variants native active_square_matrices_only active_grouped_first \
-  --out .cache/benchmarks/maps-active --dry-run
-```
-
-## Rectangular optimizer experiments
-
-The grouped first layer defaults to standard Newton-Schulz with one K partition.
-Use `--newton-schulz-algorithm gram` for the Gram recurrence with the same Muon
-coefficients and BF16 rounding at GEMM boundaries. `--gram-split-k 2` or `4`
-partitions each Gram matrix build and adds an FP32 partial reduction. These
-options apply to the first-layer optimizer in `active_grouped_first`.
-
-For example, to try Gram without splitting using the 32x32 benchmark tiles:
-
-```bash
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m dev.pepilica.scripts.active_variants \
-  common/configs/california.json --variant active_grouped_first \
-  --newton-schulz-algorithm gram --first-optimizer-tile 32 \
-  --profile none --out .cache/runs/california-gram
-```
-
-The reports in `docs/` describe historical benchmarks. Use the commands above
-for the current implementation.
-
-To benchmark a fused rectangular first layer, pass
-`--rectangular-epilogue relu` or `--rectangular-epilogue relu_dropout` with
-`active_grouped_first`. The default `separate` uses the existing pointwise
-kernel. Use `--square-epilogue relu` or `--square-epilogue relu_dropout` to
-set fusion for square hidden layers independently in either active variant.
-Models that skip a hidden layer retain their input. Backward replays the same
-dropout mask in all three modes.
-
-Use `--fully-fused` with `active_grouped_first` to enable `relu_dropout`
-for both the rectangular first layer and the square hidden layers.
+**Checkpoints** — During compact training, the live model's `state_dict()`
+omits grouped weights and biases. Use the returned artifact's
+`load_model_state_dicts()` or `make_predictor()` for complete weights.
+Use `--padded-checkpoints` for native CPU checkpoint storage.
 
 ## Tests
 
-The [correctness suite](tests/test_active_pr.py) covers square and rectangular
-forward and backward, seeded dropout, activation repacking, grouped optimizer
-updates, and candidate removal in both TabPack variants. Optimizer checks compare
-standard and Gram updates with dense PyTorch references, cover split factors 1, 2,
-and 4, and verify that inactive slots are preserved. Integration tests compare
-predictions before and after an update against unmodified native TabPack.
-A separate reference matches FP32 bias addition before BF16 rounding for
-parameter comparisons, since native autocast can change ReLU gates.
-
-Run it from the repository root with the CUDA environment and `PYTHONPATH`
-shown above:
+With the same environment, run the [CUDA correctness suite](tests/).
 
 ```bash
-.venv/bin/python -m pytest -c dev/pepilica/pytest.ini dev/pepilica/tests
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m pytest -c dev/pepilica/pytest.ini dev/pepilica/tests
 ```
+
+See [implementation and options](docs/implementation.md) for routing,
+optimizer and profiling details, and [California memory results](docs/california-memory.md)
+for measurements and reproduction commands.

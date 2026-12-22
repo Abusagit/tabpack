@@ -27,6 +27,7 @@ def active_slot_mm(
     ReluMask,
     Keep,
     Seed,
+    RELU: tl.constexpr,
 ):
     task = tl.program_id(0)
     member = tl.load(T + task * 3)
@@ -57,7 +58,9 @@ def active_slot_mm(
     bias = tl.load(B + bias_col + cols, cols < width, 0).to(tl.float32)
     offsets = rows[:, None] * STRIDE + col + cols[None, :]
     valid = (rows[:, None] < BATCH) & (cols[None, :] < width)
-    store_mlp_output(Y, ReluMask, Keep, Seed, acc + bias[None, :], offsets, valid, col)
+    store_mlp_output(
+        Y, ReluMask, Keep, Seed, acc + bias[None, :], offsets, valid, col, RELU
+    )
 
 
 @triton.jit
@@ -188,11 +191,11 @@ def active_slot_db(
 class ActiveSlotPlan:
     """Metadata for an active-only layout and a layer's participating members."""
 
-    def __init__(self, widths, batch, active, participating, device, tile=64):
+    def __init__(
+        self, widths, batch, active, participating, device, tile=64, slot_index=None
+    ):
         self.batch, self.active = batch, active
         self.stride = sum(widths[i] for i in active)
-        self.bias_size = sum(widths)
-        self.weight_size = sum(w * w for w in widths)
         self.tile = tile
         columns = {}
         offset = 0
@@ -202,8 +205,10 @@ class ActiveSlotPlan:
         desc, col, weight = [], 0, 0
         for i, w in enumerate(widths):
             desc.append((columns.get(i, 0), weight, w, col))
-            col += w
-            weight += w * w
+            if slot_index is None or i in slot_index:
+                col += w
+                weight += w * w
+        self.bias_size, self.weight_size = col, weight
         forward = [
             (i, m, n)
             for i in participating
@@ -236,13 +241,17 @@ class ActiveFixedSlotMLP(nn.Module):
     """Routed [batch, sum(active widths)] MLP with optional grouped input layer.
 
     Depths count square hidden blocks. With input_widths, a rectangular block
-    precedes them. Only active candidates execute; parameter slots remain fixed.
+    accepts compact columns or [active members, batch, features] as input.
+    Each square block stores permanent slots only for candidates
+    whose depth includes it. Shallower active candidates carry their inputs.
+    Batch size is inferred from tensors. The optional constructor batch is a
+    default for callers that explicitly prebuild plans with prepare().
     """
 
     def __init__(
         self,
         widths,
-        batch,
+        batch=None,
         depths=3,
         *,
         device='cuda:0',
@@ -255,7 +264,8 @@ class ActiveFixedSlotMLP(nn.Module):
         square_epilogue='separate',
     ):
         super().__init__()
-        self.widths, self.batch = tuple(map(int, widths)), int(batch)
+        self.widths = tuple(map(int, widths))
+        self.batch = None if batch is None else int(batch)
         n = len(self.widths)
         self.depths = (
             (int(depths),) * n if isinstance(depths, int) else tuple(map(int, depths))
@@ -271,7 +281,7 @@ class ActiveFixedSlotMLP(nn.Module):
         if (
             not n
             or min(self.widths) < 1
-            or self.batch < 1
+            or (self.batch is not None and self.batch < 1)
             or len(self.depths) != n
             or min(self.depths) < 0
             or len(self.dropout) != n
@@ -316,9 +326,15 @@ class ActiveFixedSlotMLP(nn.Module):
         )
         self.blocks = nn.ModuleList(
             GroupedMLPBlock(
-                self.widths, self.widths, epilogue=square_epilogue, **options
+                self.widths,
+                self.widths,
+                slot_ids=tuple(
+                    i for i, depth in enumerate(self.depths) if depth > layer
+                ),
+                epilogue=square_epilogue,
+                **options,
             )
-            for _ in range(count)
+            for layer in range(count)
         )
         self._repack_indices = OrderedDict()
 
@@ -346,17 +362,18 @@ class ActiveFixedSlotMLP(nn.Module):
             cache.popitem(last=False)
         return value
 
-    def prepare(self, active, device=None):
+    def prepare(self, active, device=None, *, batch=None):
+        batch = self.batch if batch is None else batch
+        if batch is None or batch < 1:
+            raise ValueError('Specify a positive batch size to prebuild plans')
         active = self._ids(active)
         if device is not None and torch.device(device) != self._parameter().device:
             raise ValueError('Plans must use the parameter device')
         return [
-            module.prepare(
-                self.batch, active, tuple(i for i in active if self.depths[i] > layer)
-            )
-            if any(self.depths[i] > layer for i in active)
+            module.prepare(batch, active, selected)
+            if (selected := module.participants(active))
             else None
-            for layer, module in enumerate(self.blocks)
+            for module in self.blocks
         ]
 
     def repack(self, x, source, target):
@@ -388,29 +405,25 @@ class ActiveFixedSlotMLP(nn.Module):
 
     def forward(self, x, active=None):
         active = self._ids(range(len(self.widths)) if active is None else active)
+        # The input block validates member-major geometry against the route.
         inputs = self.widths if self.input_widths is None else self.input_widths
-        layout = active
-        expected_width = sum(inputs[i] for i in layout)
-        parameter = (
-            self.input_layer.weight
-            if self.input_layer is not None
-            else self.blocks[0].weight
-        )
         if (
-            tuple(x.shape) != (self.batch, expected_width)
+            x.ndim not in (2, 3)
+            or x.shape[-2] < 1
+            or (x.ndim == 3 and self.input_layer is None)
+            or (x.ndim == 2 and x.shape[1] != sum(inputs[i] for i in active))
             or not x.is_contiguous()
-            or x.device != parameter.device
+            or x.device != self._parameter().device
             or x.dtype not in (torch.float16, torch.bfloat16)
         ):
             raise ValueError(
                 'Expected contiguous FP16/BF16 input matching the routed layout'
             )
-        selected = [
-            tuple(i for i in active if self.depths[i] > layer)
-            for layer in range(len(self.blocks))
-        ]
         calls = [] if self.input_layer is None else [(self.input_layer, active)]
-        calls += [(block, ids) for block, ids in zip(self.blocks, selected) if ids]
+        for block in self.blocks:
+            selected = block.participants(active)
+            if selected:
+                calls.append((block, selected))
         count = sum(
             self.training and any(0 < block.dropout[i] < 1 for i in ids)
             for block, ids in calls
@@ -431,16 +444,21 @@ class ActiveFixedSlotMLP(nn.Module):
     def pack(self, padded, active=None):
         ids = self._ids(range(len(self.widths)) if active is None else active)
         widths = self.widths if self.input_widths is None else self.input_widths
-        if tuple(padded.shape) != (len(ids), self.batch, max(widths[i] for i in ids)):
+        if (
+            padded.ndim != 3
+            or padded.shape[1] < 1
+            or padded.shape[0] != len(ids)
+            or padded.shape[2] != max(widths[i] for i in ids)
+        ):
             raise ValueError('Unexpected padded input shape')
         return torch.cat([padded[j, :, : widths[i]] for j, i in enumerate(ids)], dim=1)
 
     def unpack(self, compact, active=None):
         ids = self._ids(range(len(self.widths)) if active is None else active)
         widths = tuple(self.widths[i] for i in ids)
-        if tuple(compact.shape) != (self.batch, sum(widths)):
+        if compact.ndim != 2 or compact.shape[0] < 1 or compact.shape[1] != sum(widths):
             raise ValueError('Unexpected compact output shape')
-        output = compact.new_zeros(len(ids), self.batch, max(widths))
+        output = compact.new_zeros(len(ids), compact.shape[0], max(widths))
         for j, part in enumerate(compact.split(widths, dim=1)):
             output[j, :, : widths[j]] = part
         return output

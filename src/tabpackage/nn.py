@@ -80,11 +80,18 @@ class PackView(nn.Module):
         """The pack size."""
         return self._pack_size
 
-    def forward(self, x: Tensor, pack_idx: Tensor | None = None) -> Tensor:
+    def forward(
+        self,
+        x: Tensor,
+        pack_idx: Tensor | None = None,
+        *,
+        _full_size: int | None = None,
+    ) -> Tensor:
+        # A tensor-derived size remains symbolic when a compiled pack shrinks.
+        pack_size = self.pack_size if _full_size is None else _full_size
         if pack_idx is not None:
-            check_pack_idx(pack_idx, self.pack_size)
-
-        pack_size = self.pack_size if pack_idx is None else len(pack_idx)
+            check_pack_idx(pack_idx, pack_size)
+            pack_size = len(pack_idx)
         if x.ndim == 2:
             x = x.unsqueeze(PACK_DIM).expand(pack_size, -1, -1)
         else:
@@ -1021,10 +1028,13 @@ class MLPBackbonePack(ModulePack):
             activation: KWArgs,
             dropout: float | list[float],
             pack_size: int,
+            linear_type=None,
             **linear_kwargs,
         ) -> None:
             super().__init__(pack_size=pack_size)
-            self.linear = LinearPack(pack_size=pack_size, **linear_kwargs)
+            self.linear = (linear_type or LinearPack)(
+                pack_size=pack_size, **linear_kwargs
+            )
             self.activation = _make_activation(pack_size=pack_size, **activation)
             self.dropout = DropoutPack(dropout, pack_size=pack_size)
 
@@ -1129,6 +1139,7 @@ class MLPBackbonePack(ModulePack):
         max_n_blocks: int | None = None,
         max_d_block: int | None = None,
         forward_impl: ForwardImpl | str = ForwardImpl.DENSE,
+        linear_types=None,
         pack_size: int,
     ) -> None:
         n_blocks_buffer, max_n_blocks = _prepare_positive_integer_pack(
@@ -1140,6 +1151,9 @@ class MLPBackbonePack(ModulePack):
         self.blocks = nn.ModuleList(
             [
                 cls.Block(
+                    linear_type=None
+                    if linear_types is None
+                    else linear_types[min(i, 1)],
                     in_features=d_in if i == 0 else d_block,
                     out_features=d_block,
                     max_in_features=max_d_in if i == 0 else max_d_block,
@@ -1372,7 +1386,12 @@ class MLPBackbonePack(ModulePack):
             )
         return self._active_local_pack_idx_cache.value
 
-    def _forward_indexed(self, x: Tensor, pack_idx: Tensor | None = None) -> Tensor:
+    def _forward_indexed(
+        self,
+        x: Tensor,
+        pack_idx: Tensor | None = None,
+        block_indices: list[Tensor | None] | None = None,
+    ) -> Tensor:
         if pack_idx is not None:
             check_pack_idx(pack_idx, self.pack_size)
 
@@ -1383,8 +1402,10 @@ class MLPBackbonePack(ModulePack):
             Tensor.index_copy if torch.is_grad_enabled() else Tensor.index_copy_
         )
 
-        active_local_pack_idx_by_block = self._get_active_local_pack_idx_by_block(
-            pack_idx
+        active_local_pack_idx_by_block = (
+            self._get_active_local_pack_idx_by_block(pack_idx)
+            if block_indices is None
+            else block_indices
         )
         assert (
             active_local_pack_idx_by_block and active_local_pack_idx_by_block[0] is None
@@ -1419,9 +1440,15 @@ class MLPBackbonePack(ModulePack):
                 break
         return x
 
-    def forward(self, x: Tensor, pack_idx: Tensor | None = None) -> Tensor:
+    def forward(
+        self,
+        x: Tensor,
+        pack_idx: Tensor | None = None,
+        *,
+        _block_indices: list[Tensor | None] | None = None,
+    ) -> Tensor:
         if self._forward_impl is MLPBackbonePack.ForwardImpl.INDEXED:
-            return self._forward_indexed(x, pack_idx)
+            return self._forward_indexed(x, pack_idx, _block_indices)
         elif self._forward_impl is MLPBackbonePack.ForwardImpl.DENSE:
             return self._forward_dense(x, pack_idx)
         else:
@@ -1968,7 +1995,9 @@ class TabPack(ModulePack):
             pack_size=pack_size,
             **backbone_kwargs,
         )
-        self.output = LinearPack(
+        linear_types = backbone_kwargs.get('linear_types')
+        output_type = LinearPack if linear_types is None else linear_types[2]
+        self.output = output_type(
             d_block,
             d_out,
             max_in_features=backbone_kwargs.get('max_d_block'),
@@ -2031,6 +2060,15 @@ class TabPack(ModulePack):
         Pass a shared batch of features, or a separate batch per model during training.
         Use `None` for a feature group that was not configured.
         """
+        return self._forward_impl(x_num, x_cat, pack_idx, None)
+
+    def _forward_impl(
+        self,
+        x_num: Tensor | None,
+        x_cat: Tensor | None,
+        pack_idx: Tensor | None,
+        block_indices: list[Tensor | None] | None,
+    ) -> Tensor:
         if x_num is None and x_cat is None:
             raise ValueError('Provide at least one of `x_num` and `x_cat`')
         if pack_idx is not None:
@@ -2065,7 +2103,9 @@ class TabPack(ModulePack):
             if self.num_module is None:
                 x_list.append(x_num)
             else:
-                x_num_ = self.pack_view(x_num, pack_idx)
+                x_num_ = self.pack_view(
+                    x_num, pack_idx, _full_size=self.output.pack_size
+                )
                 pack_view_used = True
                 x_num_ = self.num_module(x_num_, pack_idx)
                 x_list.append(x_num_.flatten(-2))
@@ -2085,7 +2125,9 @@ class TabPack(ModulePack):
 
             x_cat_ = self.cat_module(x_cat).to(torch.get_default_dtype())
             if pack_view_used:
-                x_cat_ = self.pack_view(x_cat_, pack_idx)
+                x_cat_ = self.pack_view(
+                    x_cat_, pack_idx, _full_size=self.output.pack_size
+                )
             x_list.append(x_cat_)
             del x_cat_
 
@@ -2104,7 +2146,10 @@ class TabPack(ModulePack):
             x = x_list[0]
 
         if not pack_view_used:
-            x = self.pack_view(x, pack_idx)
-        x = self.backbone(x, pack_idx)
+            x = self.pack_view(x, pack_idx, _full_size=self.output.pack_size)
+        if block_indices is None:
+            x = self.backbone(x, pack_idx)
+        else:
+            x = self.backbone(x, pack_idx, _block_indices=block_indices)
         x = self.output(x, pack_idx)
         return x

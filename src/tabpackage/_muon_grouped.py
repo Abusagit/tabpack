@@ -82,13 +82,15 @@ class GroupedNewtonSchulz:
         *,
         rectangular=False,
         _padding_checked=False,
+        wide_strategy=None,
     ):
         if not _padding_checked:
             self.validate_padding(update, widths, rectangular=rectangular)
         # Tensor identity/version handles replacement, removal, and load_state_dict.
         # Workspaces own their addresses; changing grad/momentum pointers is harmless.
         members = None if active_pack_idx is None else tuple(active_pack_idx.tolist())
-        wide_strategy = os.environ.get('TABPACK_MUON_BX_BACKEND', 'auto')
+        if wide_strategy is None:
+            wide_strategy = os.environ.get('TABPACK_MUON_BX_BACKEND', 'auto')
         key = (
             wide_strategy,
             rectangular,

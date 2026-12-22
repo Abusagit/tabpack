@@ -152,6 +152,25 @@ predictors with `torch.save`, use a picklable callable, such as
 """
 
 
+def _gather_batch(dataset: dict[str, Tensor], indices: Tensor, device: torch.device):
+    return {name: value[indices].to(device) for name, value in dataset.items()}
+
+
+def _compile_indexed_forward(model_pack, **compile_kwargs):
+    """Keep host-side cache validation outside the compiled tensor operations."""
+    compiled = torch.compile(model_pack._forward_impl, **compile_kwargs)
+
+    def indexed(x_num, x_cat, pack_idx=None):
+        # Always validate buffer identity and version, even after an in-place
+        # depth change. The indices are runtime inputs, never closed-over constants.
+        if pack_idx is not None:
+            tabpackage.nn.check_pack_idx(pack_idx, model_pack.pack_size)
+        indices = model_pack.backbone._get_active_local_pack_idx_by_block(pack_idx)
+        return compiled(x_num, x_cat, pack_idx, indices)
+
+    return indexed
+
+
 def forward(
     model_pack: tabpackage.nn.TabPack,
     batch: dict[str, Tensor],
@@ -1513,6 +1532,7 @@ class _TabPackConfig:
     compile_model_numerical_embeddings: bool
     compile_model_first_block: bool
     compile_optimizer_muon_newton_schulz: bool
+    kernels: KWArgs | None = None
 
     # Printing
     print_progress: bool
@@ -2430,10 +2450,27 @@ def _train(
     config: _TabPackConfig, datasets: dict[DatasetName, dict[str, Tensor]]
 ) -> TrainedTabPack:
     _check_train_args(config, datasets)
+    with contextlib.ExitStack() as cleanup:
+        return _train_impl(config, datasets, cleanup)
+
+
+def _train_impl(config, datasets, cleanup):
+    kernels = None
+    if config.kernels is not None:
+        from ._kernels.config import KernelConfig
+
+        kernels = KernelConfig.parse(config.kernels)
+        kernels.validate(config)
 
     # >>> Efficiency
 
     train_dataset_device = next(iter(datasets['train'].values())).device
+    dynamic = True if kernels is not None and kernels.dynamic_pack else None
+    gather = _gather_batch
+    if kernels is not None and kernels.compile_gather:
+        if train_dataset_device.type != 'cuda':
+            raise ValueError('compile_gather requires CUDA training data')
+        gather = torch.compile(_gather_batch, fullgraph=True, dynamic=dynamic)
     autocast = (
         None
         if config.autocast_dtype is None
@@ -2497,6 +2534,9 @@ def _train(
         model_kwargs, initial_per_model_hyperparameters_T.pop('model', {})
     )
 
+    if kernels is not None:
+        # Keep checkpoint reconstruction independent of the training backend.
+        model_kwargs['linear_types'] = kernels.linear_types()
     model_pack = tabpackage.nn.TabPack(pack_size=initial_pack_size, **model_kwargs)
     model_pack.to(config.device)
     attach_model = getattr(_instrument.get_instrumenter(), 'attach_model', None)
@@ -2504,9 +2544,20 @@ def _train(
         attach_model(model_pack)
 
     if config.compile_model:
-        model_pack.forward = torch.compile(  # ty: ignore[invalid-assignment]
-            model_pack.forward, options={'emulate_precision_casts': True}
-        )
+        if (
+            (kernels is None or kernels.layout == 'padded')
+            and model_pack.backbone.forward_impl
+            is tabpackage.nn.MLPBackbonePack.ForwardImpl.INDEXED
+        ):
+            model_pack.forward = _compile_indexed_forward(
+                model_pack, dynamic=dynamic, options={'emulate_precision_casts': True}
+            )
+        else:
+            model_pack.forward = torch.compile(  # ty: ignore[invalid-assignment]
+                model_pack.forward,
+                dynamic=dynamic,
+                options={'emulate_precision_casts': True},
+            )
     if config.compile_model_numerical_embeddings and model_pack.num_module is not None:
         model_pack.num_module.forward = torch.compile(model_pack.num_module.forward)
     if config.compile_model_first_block:
@@ -2523,6 +2574,8 @@ def _train(
     support_replacement = config.max_pack_size < config.n_models
 
     optimizer_kwargs = copy.deepcopy(config.optimizer)
+    if kernels is not None:
+        kernels.configure_optimizer(optimizer_kwargs)
     merge_dicts_recursively(
         optimizer_kwargs, initial_per_model_hyperparameters_T.pop('optimizer', {})
     )
@@ -2532,6 +2585,16 @@ def _train(
         model_pack, support_replacement=support_replacement, **optimizer_kwargs
     )
     del optimizer_kwargs
+    active_backend = None
+    if kernels is not None:
+        if kernels.layout != 'padded':
+            active_backend = kernels.attach(model_pack, optimizer_pack, config)
+            cleanup.callback(active_backend.remove)
+        recorder = getattr(_instrument.get_instrumenter(), 'record_kernels', None)
+        if recorder is not None:
+            cleanup.callback(
+                recorder, kernels, model_pack, optimizer_pack, active_backend
+            )
 
     train_size = len(datasets['train']['y'])
     n_steps_per_epoch = math.ceil(train_size / config.batch_size)
@@ -2677,10 +2740,7 @@ def _train(
             else batch_idx_list
         ):  # batch_idx.shape: (pack_size, batch_size)
             with _instrument.phase('gather'):
-                batch = {
-                    k: v[batch_idx].to(config.device)
-                    for k, v in datasets['train'].items()
-                }
+                batch = gather(datasets['train'], batch_idx, config.device)
 
             with compilation_context:
                 with _instrument.phase('forward'):
@@ -2715,6 +2775,8 @@ def _train(
         # >>> Evaluation phase
 
         # Evaluate the models.
+        if active_backend is not None:
+            active_backend.sync()
         with _instrument.phase('eval'):
             (latest_predictions, latest_metrics), eval_batch_size = evaluate(
                 model_pack=model_pack,
@@ -2936,6 +2998,12 @@ def _train(
             if n_stopped_models > n_models_to_replace:
                 # Remove the stopped models that were not replaced. Importantly,
                 # the removal invalidates all previously computed pack indices.
+                if active_backend is not None:
+                    active_backend.sync()
+                    removed = set(stopped_pack_idx[n_models_to_replace:].tolist())
+                    active_backend.ids[:] = [
+                        i for j, i in enumerate(active_backend.ids) if j not in removed
+                    ]
                 training_state = pack_remove(
                     model_pack,
                     optimizer_pack,
@@ -3117,6 +3185,7 @@ def train(
     compile_model_numerical_embeddings: bool = False,
     compile_model_first_block: bool = False,
     compile_optimizer_muon_newton_schulz: bool = False,
+    kernels: KWArgs | None = None,
     print_progress: bool = True,
     show_progress_bar: bool | None = None,
 ) -> TrainedTabPack:
@@ -3202,6 +3271,7 @@ def train(
         autocast_dtype: the data type used for automatic mixed precision
             during forward passes. Only BF16 is supported. `None` means not using
             autocast.
+        kernels: optional per-instance CUDA backend settings for training.
         compile_model: whether to apply `torch.compile` to the whole model.
         compile_model_numerical_embeddings: whether to apply `torch.compile` to
             the numerical embedding module's forward pass, if the model has one.

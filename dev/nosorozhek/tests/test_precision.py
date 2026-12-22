@@ -17,6 +17,28 @@ from tabpackage import nn
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason='requires CUDA')
 
 
+@pytest.mark.parametrize('linear_type', [TritonGroupedLinearPack, TritonCOOLinearPack])
+@pytest.mark.parametrize('width', [1, 128])
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+def test_bias_rounding_at_relu_boundary(linear_type, width, dtype):
+    """A positive residue below half an ULP must follow the native ReLU gate."""
+    opts = {'in_features': 128, 'out_features': width, 'pack_size': 2, 'device': 'cuda'}
+    native, custom = nn.LinearPack(**opts), linear_type(**opts)
+    with torch.no_grad():
+        native.weight.zero_()
+        native.weight[:, :, 0] = 1.0
+        native.weight[:, :, 1] = torch.finfo(dtype).eps / 4
+        native.bias.fill_(-1)
+        custom.load_state_dict(native.state_dict())
+    x = torch.ones(2, 17, 128, device='cuda')
+    with torch.autocast('cuda', dtype=dtype):
+        expected, actual = native(x), custom(x)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    for v in (expected, actual):
+        v.relu().float().sum().backward()
+    torch.testing.assert_close(custom.weight.grad, native.weight.grad, atol=0, rtol=0)
+
+
 @pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16, torch.float32])
 @pytest.mark.parametrize('allow_tf32', [False, True])
 def test_matmul_dtypes(dtype, allow_tf32):

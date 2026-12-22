@@ -590,6 +590,7 @@ class MuonAdamWPack(OptimizerPack):
         allow_inplace_grad_mutation: bool,
         compile_muon_newton_schulz: bool = False,
         muon_backend: str = 'padded',
+        cublas_bx: str | None = None,
     ):
         """
         Args:
@@ -620,6 +621,11 @@ class MuonAdamWPack(OptimizerPack):
             raise ValueError('muon_backend must be padded or grouped')
         if muon_backend == 'grouped' and compile_muon_newton_schulz:
             raise ValueError('grouped backend cannot be combined with compiled Muon')
+        if cublas_bx is not None and (
+            muon_backend != 'grouped' or cublas_bx not in ('auto', 'lt', 'grouped')
+        ):
+            raise ValueError('Invalid grouped cuBLAS BX selection')
+        self._cublas_bx = cublas_bx
         self._muon_backend = muon_backend
         self._grouped_runtimes = {}
 
@@ -744,7 +750,9 @@ class MuonAdamWPack(OptimizerPack):
                     )
         self._grouped_runtimes.clear()
 
-    def _step_muon(self, group: dict[str, Any]) -> None:
+    def _step_muon(self, group: dict[str, Any], *, orthogonalize=None) -> None:
+        if orthogonalize is None:
+            orthogonalize = self._zeropower_via_newtonschulz5
         lr = group['muon_lr']
         momentum = group['muon_momentum']
         weight_decay = group['weight_decay']
@@ -823,13 +831,12 @@ class MuonAdamWPack(OptimizerPack):
                     active_pack_idx,
                     rectangular=group.get('muon_grouped_rectangular', False),
                     _padding_checked=True,
+                    wide_strategy=self._cublas_bx,
                 )
             elif active_pack_idx is None or len(active_pack_idx) == len(update):
-                update = self._zeropower_via_newtonschulz5(
-                    update, steps=newton_schulz_steps
-                )
+                update = orthogonalize(update, steps=newton_schulz_steps)
             else:
-                active_update = self._zeropower_via_newtonschulz5(
+                active_update = orthogonalize(
                     update.index_select(0, active_pack_idx), steps=newton_schulz_steps
                 )
                 update = torch.zeros_like(update, dtype=active_update.dtype)

@@ -62,6 +62,15 @@ is also available. Training, data loading and profiling use `common.run` and
 The active variants benchmark training. Use `common.run` for native inference
 and native per-layer timings.
 
+The workload JSON can enable `compile_model_numerical_embeddings` for either
+active variant with numerical embeddings. With `active_square_matrices_only`
+the native first block and its padded Muon can also use
+`compile_model_first_block` and `compile_optimizer_muon_newton_schulz`.
+The grouped first variant replaces both of those operations. Whole-model
+compilation remains disabled for active routing. The runner records requested
+compilation flags in `backend.json`. For a multi-variant comparison, choose
+settings supported by every selected variant.
+
 `scripts/benchmark_active_comparison.py` runs sequential native/active comparisons
 on one GPU, with warmups, timing, memory and trace runs. Use `--help` or
 `--dry-run`; the default measurement epochs are 3 and 21, configurable with

@@ -10,7 +10,8 @@ common/
   run.py           CLI: train or infer, with optional profiling. Defines VARIANTS (where kernels plug in)
   profiling.py     Instrumenter: timing | torch | nvtx | memory
   data.py          datasets: synthetic, california-sklearn, TabReD (maps-routing, homecredit-default, ...)
-  configs/*.json   experiment configs
+  configs/*.json   base workloads
+  configs/selected/*.json   compiled configurations used in the H100 comparison
   tests/           tests (run them in Docker or in the local env)
   docs/heterogeneity-overhead.md   where heterogeneity costs time (forward, backward, optimizer)
 ```
@@ -453,19 +454,12 @@ docker/run.sh --root ncu --profile-from-start off --set full \
 
 ## 3. Configs
 
-A config is a JSON file with these fields:
-- `dataset` and `seed`;
-- `n_models`, plus the per-model search space: `widths`, `depth_min`/`depth_max`,
-  `dropout_max`, log-uniform ranges for `adamw_lr`, `muon_lr` and `weight_decay`, and
-  optionally `embedding_dims` + `init_scale`, which turn on cosine numerical embeddings;
-- `batch_size`, `max_epochs` (`null` means run until the ensemble finalises),
-  `model_patience`, `ensemble_patience`, `max_ensemble_size`;
-- `inference_batch_size` and `profile_epoch`;
-- optional: `forward_impl` (`indexed` by default, or `dense`), `muon_skip_zero_updates`
-  (Ivan's flag), `autocast` (`"bfloat16"` or `null`), `data_root`, `cache_preprocessed`
-  (default `true`).
-
-Copy an existing config and change it; don't add command-line flags.
+See the **[configuration reference](configs/README.md)** for every field's
+accepted values, numeric range, default and effect. It covers
+[data and sampling](configs/README.md#data-and-reproducibility),
+[training limits](configs/README.md#training-and-profiling),
+[compilation](configs/README.md#execution-and-compilation) and
+[kernel options by layout](configs/README.md#kernel-layout).
 
 The shared benchmark suite has two configs per real dataset. Pass either JSON file
 from `common/configs/` to `python -m common.run`.
@@ -497,14 +491,182 @@ features) from scikit-learn, downloaded automatically, with PR #2's seeded rando
 64/16/20 train/val/test split. (`dev/pepilica` used the tabpack-data archive's fixed
 split instead: same data, different rows per split.)
 
-Other supported keys:
-- `autocast_dtype`: same as `autocast` (used by the PR #1 configs);
-- `compile_model`, `compile_model_numerical_embeddings`, `compile_model_first_block`,
-  `compile_optimizer_muon_newton_schulz` (the `*_compile` configs set `compile_model`);
-- `data` + `task_type`: read one `.npz` with `<split>.x_num`, `<split>.x_cat`,
-  `<split>.y` arrays instead of `dataset` (e.g. from
-  `dev/nosorozhek/scripts/prepare_tabred.py`). If the file doesn't exist, `dataset` is
-  used.
+### Run a compiled workload
+
+The [selected configs](configs/selected/) use the same data, model draws and
+batch sizes as the [base workloads](configs/). From the repository root on
+one idle CUDA device, compare the compiled baseline with grouped training.
+These two commands use synthetic data and measure the last 10 of 20 steps.
+
+```bash
+export PYTHONPATH=src:.
+python -m common.run common/configs/synthetic_hetero_1024.json --variant compiled \
+    --profile timing --num-steps 20 --wait 7 --warmup 3 --steps 10 --out .cache/native
+python -m common.run common/configs/selected/synthetic_hetero_1024.json \
+    --profile timing --num-steps 20 --wait 7 --warmup 3 --steps 10 --out .cache/grouped
+```
+
+For a full run, replace the timing and step flags with `--profile none`.
+Use `--variant compiled` only with the base files. The selected files set
+their compile flags and kernels explicitly.
+
+| Workload | Fastest warmed step measured on H100 | Config to use |
+|---|---|---|
+| California | Compiled native | [California](configs/selected/california.json) |
+| California 1024 | Tuned grouped | [California 1024](configs/selected/california_1024.json) |
+| HomeCredit, both widths | Tuned grouped | [HomeCredit](configs/selected/homecredit.json), [HomeCredit 1024](configs/selected/homecredit_1024.json) |
+| Maps | Torch Gram | [Maps](configs/selected/maps_routing.json) |
+| Maps 1024 | Tuned grouped with direct input | [Maps 1024](configs/selected/maps_routing_1024.json) |
+| Heterogeneous synthetic 1024 | Tuned grouped with direct input | [Synthetic 1024](configs/selected/synthetic_hetero_1024.json) |
+| Small synthetic | Compiled native | [Base config](configs/synthetic_small.json) with `--variant compiled` |
+
+The files preserve the original comparison candidates. On small synthetic,
+[Triton replay](configs/selected/synthetic_small.json) had the shortest
+three-epoch run. In the updated step comparison, native took 5.06 ms and
+replay took 5.13 ms. The [full training comparison](../dev/fvelikon/ensemble-overhead.md#full-training)
+also enabled `compile_gather` on both sides and `dynamic_pack` on real datasets.
+
+### Selecting training kernels
+
+Check the [kernel fields and defaults](configs/README.md#kernel-layout)
+and [compatibility rules](configs/README.md#compatibility-rules) when combining switches.
+Omit `kernels` to preserve the workload's existing behavior. To change it, add
+one of the following objects under the `kernels` key of a workload JSON file,
+or pass the same dictionary as `tabpackage.train(..., kernels=...)`.
+
+| Goal | Value of `kernels` |
+|---|---|
+| Padded native baseline | `{}` |
+| Compile just the per-member batch gather | `{"compile_gather":true}` |
+| Compile for shrinking packs | `{"compile_gather":true,"dynamic_pack":true}` |
+| Torch Gram with compiled gathering on Maps | `{"muon":"torch","newton_schulz":"auto_gram","compile_gather":true}` |
+| Triton linear with standard Newton–Schulz replay | `{"linear":"triton","muon":"triton","ns_cuda_graph":true}` |
+| Replay only the Gram algorithm | `{"muon":"triton","newton_schulz":"auto_gram","gram_cuda_graph":true}` |
+| Change only the first projection | `{"first_linear":"coo_z"}` |
+| Grouped cuBLAS with Lt requested | `{"muon":"cublas","cublas_bx":"lt"}` |
+| Group hidden layers and use Triton on the first | `{"layout":"active_hidden","first":{"linear":"triton"},"square_epilogue":"relu_dropout"}` |
+| Group the whole backbone with Gram and split-K | `{"layout":"active_grouped_first","newton_schulz_algorithm":"gram","gram_split_k":4,"first_optimizer_tile":64,"rectangular_epilogue":"relu","square_epilogue":"relu_dropout"}` |
+| Tune grouped backbone GEMMs | `{"layout":"active_grouped_first","backbone_autotune":true,"rectangular_epilogue":"relu_dropout","square_epilogue":"relu_dropout"}` |
+
+Set `compile_model` at the top level to compile the forward. Set
+`compile_optimizer_muon_newton_schulz` to true for native or Torch Muon
+and false for Triton, cuBLAS or `active_grouped_first`. For cuBLAS remove
+any conflicting `"use_cublas_muon": false` from the workload.
+For padded layouts, `linear` sets all projections. Override `first_linear`,
+`hidden_linear` or `output_linear` with `native`, `triton`, `coo_row`, `coo_z`
+or `coo_hilbert`. For `active_hidden`, put the padded first-layer options
+under `kernels.first`. For `active_grouped_first`, use `direct_input` only
+without numerical embeddings. Choose one Triton replay flag at a time.
+
+Use the default CLI variant with explicit kernels. Active layouts require a full
+initial pack, BF16, explicit per-member hyperparameters and CUDA. Native layer
+timers cannot measure the active backbone. See [Running comparisons](#running-comparisons)
+for compilation checks and GPU selection.
+
+`compile_gather` defaults to false and works with all layouts. It requires the
+training data on CUDA. It compiles indexing of features and targets separately
+from the model, preserving independent shuffles and short final batches. Set
+`"compile_model": true` in the workload as well to compile the forward.
+
+`dynamic_pack` requires `"compile_model": true`. It requests dynamic shapes
+for the model and, when enabled, the compiled gather. Use this for runs
+with frequent removals. The default lets PyTorch decide when to specialize.
+Check full-epoch timings alongside steady steps because dynamic shapes
+can change both compilation overhead and generated kernels.
+
+`backbone_autotune` defaults to false. Both active layouts support it.
+Training tunes only the configured training batch size. Short final batches
+and other evaluation sizes use the configured grouped kernel. On first
+use of each routed layer, the tuner measures forward, input gradient (when
+needed) and weight gradient separately. It compares the configured grouped
+kernel with specialized 64×64 tiles (4 or 8 warps) and 128×64 and 64×128 tiles
+(8 warps). All use a reduction tile of 32. The tuner keeps the original unless
+the candidate cuts the five-sample median by more than 3%. It reuses the same
+dropout seed and writes only the outputs of the current product. It never
+replays an optimizer update.
+
+Warm up before measuring. First use includes JIT compilation and CUDA event
+synchronization. Choices live in the layer's bounded plan cache and can change
+after an active member or participant change. During CUDA Graph
+capture, an uncached choice uses the original kernel. See
+`train_profile.kernel_dispatch.autotune` for candidate times in milliseconds
+and winners by layer. Compare whole steps and forward/backward phases with
+the compiled native model separately. This switch selects among grouped
+kernels only. It leaves the optimizer, bias reductions and transfers unchanged.
+
+### Running comparisons
+
+Every `common.sweep` run uses `torch.compile` on the model forward, including
+the native baseline. The sweep also compiles PyTorch Newton–Schulz (standard
+or Torch Gram) wherever that implementation is used. Triton and cuBLAS Muon
+run their own kernels. Dynamic fixed-slot routing and its custom autograd
+kernels run outside Dynamo. The compiler can capture the surrounding embedding,
+first block in hidden-only mode, and output operations. Multiple graphs are
+expected on these paths.
+
+A run fails if the first forward produces no Dynamo graph or if Dynamo creates
+a graph during the timing window. The report stores `forward_graphs`,
+`timed_graphs` and `graph_breaks` in `train_profile.kernel_dispatch.compilation`.
+These counters describe graph creation. They do not measure the fraction of
+GPU work compiled.
+Use a new results directory for the compiled sweep. Old eager directories
+are still readable with `common.sweep_status`.
+
+From the repository root with the package installed or `PYTHONPATH=src:.`,
+preview the queue without a GPU. For a real run first check shared-server
+reservations and processes. Set `CUDA_VISIBLE_DEVICES` to a single idle GPU's
+full UUID. The runner checks utilization, memory and compute PIDs at startup
+and checks for other compute processes before and after each case.
+
+```bash
+python -m common.sweep --out results --dry-run
+# After selecting a free GPU, run the pilot or the full sweep.
+python -m common.sweep --out results --pilot
+python -m common.sweep --out results
+python -m common.sweep_status results --csv progress.csv
+```
+
+The full sweep starts with matched native and active results, followed by
+priority cases and the rest of the matrix. Reusing the directory resumes on the
+same GPU, skipping completed cases. Add `--retry-errors` to repeat failures.
+Use `--workload california` on both commands to restrict the selection. Use
+a fresh output directory for changed code, data or settings. Each case saves
+its input and status, a timing report on success and a traceback on failure.
+A foreign GPU process, low disk space or eight consecutive failures stops the
+worker. Check the log and GPU availability before resuming.
+
+Each case runs 20 steps with 7 wait, 3 warmup and 10 measured steps. The CSV
+reports speedup as compiled native time divided by case time on the same workload and
+GPU. Step time sums six mean GPU phase times. Wall time includes startup work.
+Inspect `train_profile.kernel_dispatch` for the final cached plans and active
+fallback counts. The sweep shares a process and compiler caches across cases.
+Confirm promising results in fresh processes and test numerical parity and
+end-to-end quality before changing defaults.
+
+### Comparing backends and exporting a config
+
+Use the smaller comparison suite to measure 20 compiled settings per workload.
+It covers indexed and dense routing, skipping zero updates, grouped and Lt
+cuBLAS, Torch and Triton Muon, replay, alternative linear layers, and compact
+hidden or first-and-hidden layers. The tuned cases benchmark each product on
+its first use. Direct input is enabled only for eligible grouped first layers
+without numerical embeddings.
+
+```bash
+python -m common.sweep --compare --out .cache/compare
+python -m common.sweep_status .cache/compare --csv .cache/times.csv --select .cache/selected
+python -m common.run .cache/selected/maps_routing.json --profile timing \
+    --epoch 1 --wait 7 --warmup 3 --steps 10 --num-steps 20 --out .cache/recheck
+```
+
+Selection waits for all cases to finish and requires a valid native run.
+It exports the lowest measured step time among eligible configurations,
+including native. It checks the inputs, software environment, GPU and
+dispatch, and excludes errors, fallbacks and compilation during measurement.
+The output is a workload-specific candidate. Check repeated timings,
+initialization and validation quality before adopting it. The library
+defaults are unchanged. See [ensemble measurements](../dev/fvelikon/ensemble-overhead.md)
+for the removal and checkpoint tests.
 
 ## 4. Adding a variant (your kernel)
 

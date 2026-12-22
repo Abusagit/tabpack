@@ -39,6 +39,7 @@ def main(argv=None):
     custom.add_argument('--reclaim-threshold', type=float)
     custom.add_argument('--compact-embeddings', action='store_true')
     custom.add_argument('--grouped-head', action='store_true')
+    custom.add_argument('--direct-input', action=argparse.BooleanOptionalAction)
     custom.add_argument('--fully-fused', action='store_true')
     selected, common_argv = custom.parse_known_args(argv)
     if (
@@ -56,6 +57,10 @@ def main(argv=None):
         parser.error(
             'Compact embeddings and grouped head require --variant active_grouped_first'
         )
+    if selected.direct_input and (
+        selected.variant != 'active_grouped_first' or selected.compact_embeddings
+    ):
+        parser.error('--direct-input requires a grouped first layer without embeddings')
     if selected.fully_fused:
         if selected.variant != 'active_grouped_first':
             parser.error('--fully-fused requires --variant active_grouped_first')
@@ -103,6 +108,9 @@ def main(argv=None):
     ):
         report = run.main(common_argv)
         if args.out is not None:
+            compile_flags = {
+                key: bool(report['config'].get(key)) for key in run.COMPILE_KEYS
+            }
             metadata = {
                 'runner': 'common.run',
                 'layout': 'active-only activations; fixed parameter slots'
@@ -111,6 +119,7 @@ def main(argv=None):
                 'grouped_first': selected.variant == 'active_grouped_first',
                 'compact_embeddings': selected.compact_embeddings,
                 'grouped_output_head': selected.grouped_head,
+                'direct_input': any(b.direct_input for b in backends),
                 'reclaim_threshold': selected.reclaim_threshold,
                 'reclaimed_layers': sum(b.reclaims for b in backends),
                 'host_mirrors': bool(backends) and not stores,
@@ -125,7 +134,8 @@ def main(argv=None):
                 if selected.variant == 'active_grouped_first'
                 else None,
                 'hidden_tiles': [64, 64] if backends else None,
-                'torch_compile': False,
+                'torch_compile': any(compile_flags.values()),
+                'compile_flags': compile_flags,
                 'cuda_graph_replay': False,
                 'routing_changes': tracker.routes,
                 'remaining_candidates': tracker.snapshot(),
@@ -139,6 +149,7 @@ def main(argv=None):
                         'fallback_calls': backend.fallback_calls,
                         'compact_embedding_calls': backend.embedding_calls,
                         'grouped_head_calls': backend.head_calls,
+                        'direct_input_calls': backend.direct_input_calls,
                         'transfer_rebuilds': backend.rebuilds,
                     }
                     for backend in backends

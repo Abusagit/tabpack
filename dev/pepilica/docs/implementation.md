@@ -10,7 +10,7 @@ carry their activations through it unchanged.
 
 The adapter uses one MLP across training, short final batches and validation.
 Forward, pack and unpack infer batch size from tensors. Each block caches
-plans by batch size, active IDs, participating IDs, device and tile size.
+plans by batch size, active IDs, participating IDs, device, tile size and input layout.
 The optional constructor batch supplies the default for explicit
 `prepare(active, batch=...)` calls. Repacking selects or reorders columns.
 A newly active member needs fresh inputs.
@@ -32,9 +32,15 @@ ReLU skips its derivative mask automatically under `no_grad` or
 | `--rectangular-epilogue` | Same choices for the grouped first projection. |
 | `--fully-fused` | Set both epilogues to `relu_dropout`. |
 | `--compact-embeddings` | Write cosine embeddings and one-hot features directly into active columns. Recompute phases in backward. Requires `CosineEmbeddingsPack`. |
+| `--direct-input` / `--no-direct-input` | Require direct reads from `[members, batch, features]` or force column packing. The default selects direct reads for grouped rectangular projections with uniform input widths and no numerical embeddings. |
 | `--grouped-head` | Read compact hidden features and return compact input gradients. Only predictions use `[models, batch, outputs]`. Best suited to small outputs. |
 
 All options except the square epilogue require `active_grouped_first`.
+Direct input keeps one-hot encoding, feature concatenation and the precision
+cast. The first projection and dW read local member rows, and dX uses the
+same layout. Hidden activations stay batch-major. `backend.json` records
+the effective `direct_input` setting and the number of direct calls.
+
 The compact input and head kernels in `compact_embeddings.py` and
 `grouped_head.py` use CUDA autocast. Embedding and head parameters,
 gradients and optimizer states retain native shapes. FP32 evaluation
@@ -71,11 +77,15 @@ slots cannot be reactivated. Temporary evaluation subsets never trigger it.
 TabPack training hooks to one invocation. These process-wide hooks assume
 one training run at a time. `tabpack_adapter.py` connects the native
 pack to the MLP and optimizers. `transfers.py` converts activation layouts.
+Feature plans build numerical tile IDs from the temporary column list.
+The cache keeps the device indices and drops the Python list.
 
 Both active variants release padded CPU backbone copies after initialization.
 `compact_checkpoints.py` retains one independent CPU tensor for each
 required (model ID, step), including ensemble selections from earlier
-steps. The integration relies on TabPack supplying best and latest
+steps. Adjacent requested slots share a weight transfer and a bias
+transfer. Both read directly from parameter storage, so partial snapshots
+need no temporary GPU buffer. The integration relies on TabPack supplying best and latest
 checkpoints in that order, and best alone at finalization.
 
 The live model's state dictionary omits grouped parameters. The trained

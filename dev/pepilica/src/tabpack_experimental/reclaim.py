@@ -23,9 +23,9 @@ def shrink_layer(block, optimizer, keep):
     weights = [h * d for h, d in block.parameter_shapes]
     biases = [h for h, _ in block.parameter_shapes]
 
-    def select(tensor, sizes):
+    def select(tensor, sizes, *, out=None):
         chunks = tensor.split(sizes)
-        return torch.cat([chunks[j] for j in slots])
+        return torch.cat([chunks[j] for j in slots], out=out)
 
     w = nn.Parameter(select(block.weight, weights))
     b = nn.Parameter(select(block.bias, biases))
@@ -54,8 +54,8 @@ def shrink_layer(block, optimizer, keep):
     )
     new.hyper.copy_(engine.hyper[slots])
     new.bias_steps.copy_(engine.bias_steps[slots])
-    new.momentum.copy_(select(engine.momentum, weights))
-    new.exp_avg.copy_(select(engine.exp_avg, biases))
-    new.exp_avg_sq.copy_(select(engine.exp_avg_sq, biases))
+    select(engine.momentum, weights, out=new.momentum)
+    select(engine.exp_avg, biases, out=new.exp_avg)
+    select(engine.exp_avg_sq, biases, out=new.exp_avg_sq)
     block.replace_slots(keep, w, b)
     return new

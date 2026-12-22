@@ -96,6 +96,7 @@ def test_tabpack_integration(grouped_first, embeddings, reference_mode):
     model, opt, backend, control, control_opt = _make_tabpack_pair(
         grouped_first, embeddings
     )
+    assert backend.direct_input is (grouped_first and not embeddings)
     ids = backend.ids
 
     def run():
@@ -206,7 +207,11 @@ def test_depth_aware_optimizer_after_removing_owner(grouped_first):
     backend.remove()
 
 
-def test_native_runner_metadata_and_teardown(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    'config',
+    [{}, {'compile_model': True}, {'compile_optimizer_muon_newton_schulz': True}],
+)
+def test_native_runner_metadata_and_teardown(tmp_path, monkeypatch, config):
     import json
 
     from common import run
@@ -221,11 +226,17 @@ def test_native_runner_metadata_and_teardown(tmp_path, monkeypatch):
         run.VARIANTS['native'](
             {'n_models': 1, 'per_model_hyperparameters': [{'model': {'d_block': 32}}]}
         )
+        return {'config': config}
 
     monkeypatch.setattr(run, 'main', run_native)
     args = ['--variant', 'native', '--out', str(tmp_path)]
     active_variants.main(args)
     metadata = json.loads((tmp_path / 'backend.json').read_text())
+    assert metadata['compile_flags'] == {
+        key: config.get(key, False) for key in run.COMPILE_KEYS
+    }
+    assert metadata['torch_compile'] is any(config.values())
+    assert metadata['direct_input'] is False
     assert not metadata['host_mirrors']
     assert not metadata['skip_inference_masks']
     assert metadata['checkpoint_storage'] == 'padded'

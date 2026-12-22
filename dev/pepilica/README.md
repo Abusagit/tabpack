@@ -29,6 +29,11 @@ ReLU and dropout into the input and hidden GEMMs. Compact embeddings and
 the grouped head have independent switches. Reclamation permanently
 removes pruned slots. Omit its threshold to retain them.
 
+For Maps-routing, use `common/configs/maps_routing.json` and omit
+`--compact-embeddings`. The grouped first layer reads features directly
+by default when it is rectangular, input widths match and there are no
+numerical embeddings. Use `--no-direct-input` to benchmark column packing.
+
 **Checkpoints** — During compact training, the live model's `state_dict()`
 omits grouped weights and biases. Use the returned artifact's
 `load_model_state_dicts()` or `make_predictor()` for complete weights.

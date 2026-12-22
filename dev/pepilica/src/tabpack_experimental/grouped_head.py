@@ -5,7 +5,7 @@ import triton
 import triton.language as tl
 from torch.autograd.function import once_differentiable
 
-from tabpack_experimental.transfers import TRANSFER_BLOCK
+from tabpack_experimental.transfers import HEAD_BLOCK, TRANSFER_BLOCK
 
 
 @triton.jit
@@ -71,20 +71,30 @@ def _head_grads(
     DW,
     DB,
     Desc,
+    Prefix,
+    Members,
+    SearchSteps: tl.constexpr,
     Stride,
     MaxWidth,
     Outputs: tl.constexpr,
     BM: tl.constexpr,
     BK: tl.constexpr,
 ):
-    member = tl.program_id(0)
+    # Find the member whose half-open range contains this column tile.
+    pid = tl.program_id(0)
+    low, high = 0, Members
+    for _ in tl.static_range(SearchSteps):
+        mid = (low + high) // 2
+        right = tl.load(Prefix + mid) <= pid
+        low = tl.where(right, mid + 1, low)
+        high = tl.where(right, high, mid)
+    member = low - 1
+    local_tile = pid - tl.load(Prefix + member)
     start = tl.load(Desc + 3 * member)
     batch = tl.load(Desc + 3 * member + 1)
     width = tl.load(Desc + 3 * member + 2)
-    if tl.program_id(1) * BK >= width:
-        return
-    k = tl.program_id(1) * BK + tl.arange(0, BK)
-    out = tl.program_id(2)
+    k = local_tile * BK + tl.arange(0, BK)
+    out = tl.program_id(1)
     dw = tl.full((BK,), 0, tl.float32)
     db = tl.full((), 0, tl.float32)
     for tile in range(tl.cdiv(batch, BM)):
@@ -98,13 +108,14 @@ def _head_grads(
             tl.float32
         )
         dw += tl.sum(x.to(tl.float32) * dy[:, None], 0)
-        db += tl.sum(dy, 0)
+        if local_tile == 0:
+            db += tl.sum(dy, 0)
     tl.store(
         DW + (member * Outputs + out) * MaxWidth + k,
         dw.to(X.dtype.element_ty),
         k < width,
     )
-    if tl.program_id(1) == 0:
+    if local_tile == 0:
         tl.store(DB + member * Outputs + out, db.to(X.dtype.element_ty))
 
 
@@ -129,14 +140,17 @@ class GroupedHead(torch.autograd.Function):
         _predict[(n, triton.cdiv(x.size(0), 16), outputs)](
             x, weight, bias, y, plan.descriptors, x.size(1), width, outputs, 16, 128
         )
-        ctx.save_for_backward(x, weight, plan.descriptors, plan.tasks)
+        prefix, ctx.tiles = (
+            plan.head_tiles if any(ctx.needs_input_grad[1:3]) else (None, 0)
+        )
+        ctx.save_for_backward(x, weight, plan.descriptors, plan.tasks, prefix)
         ctx.bias_dtype = bias.dtype
         return y
 
     @staticmethod
     @once_differentiable
     def backward(ctx, grad):
-        x, weight, desc, tasks = ctx.saved_tensors
+        x, weight, desc, tasks, prefix = ctx.saved_tensors
         dy = grad.contiguous()
         n, outputs, width = weight.shape
         dx = None
@@ -150,7 +164,19 @@ class GroupedHead(torch.autograd.Function):
             # The head stays in the native optimizer and checkpoint formats.
             dw = torch.zeros_like(weight)
             db = weight.new_empty((n, outputs), dtype=ctx.bias_dtype)
-            _head_grads[(n, triton.cdiv(width, 32), outputs)](
-                dy, x, dw, db, desc, x.size(1), width, outputs, 64, 32
+            _head_grads[(ctx.tiles, outputs)](
+                dy,
+                x,
+                dw,
+                db,
+                desc,
+                prefix,
+                n,
+                n.bit_length(),
+                x.size(1),
+                width,
+                outputs,
+                64,
+                HEAD_BLOCK,
             )
         return dx, dw, db, None

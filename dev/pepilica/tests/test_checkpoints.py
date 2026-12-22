@@ -137,6 +137,53 @@ def test_compact_checkpoints(grouped_first, embeddings):
 
 
 @cuda
+@pytest.mark.parametrize('ids', [(0,), (1, 2), (0, 2), (0, 1, 2)])
+def test_checkpoint_transfers_only_missing_slots(monkeypatch, ids):
+    from tabpack_experimental.compact_checkpoints import CompactCheckpoints
+
+    _, _, backend, _, _ = _make_tabpack_pair(True, True, host_init=True)
+    store = CompactCheckpoints(backend)
+    keys = [ModelCheckpointKey(id=i, step=1) for i in ids]
+    sources = {
+        param.untyped_storage().data_ptr()
+        for layer in backend.layers
+        for param in (layer.block.weight, layer.block.bias)
+    }
+    cpu = torch.Tensor.cpu
+    copied = []
+
+    def record_cpu(tensor, *args, **kwargs):
+        if tensor.is_cuda:
+            # D2H must read a view of the original parameter, never a GPU copy.
+            assert tensor.untyped_storage().data_ptr() in sources
+            copied.append(tensor.nbytes)
+        return cpu(tensor, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(torch.Tensor, 'cpu', record_cpu)
+        store.retain(backend, set(), keys, keys)
+        assert sum(copied) == store.nbytes
+        if ids == (0, 1, 2):
+            assert len(copied) == 2 * len(backend.layers)
+        copied.clear()
+        store.retain(backend, set(), keys, [])
+        assert not copied
+
+    for key in keys:
+        chunks = []
+        for layer in backend.layers:
+            block = layer.block
+            views = dict(backend._views(block, block.weight, block.bias))
+            if key.id in views:
+                weight, bias = views[key.id]
+                chunks.extend((weight.flatten(), bias))
+        row = store.rows[key]
+        assert row.untyped_storage().nbytes() == row.nbytes
+        torch.testing.assert_close(row, torch.cat(chunks).cpu(), rtol=0, atol=0)
+    backend.remove()
+
+
+@cuda
 def test_runner_reloads_after_permanent_pruning(tmp_path):
     """Stop member 0 early, then reload it twice after runner hooks are removed."""
     from types import SimpleNamespace
@@ -182,6 +229,7 @@ def test_runner_reloads_after_permanent_pruning(tmp_path):
     kwargs['eval_metrics']['val']['rmse'] = metric
     opts = SimpleNamespace(
         compact_embeddings=True,
+        direct_input=None,
         grouped_head=True,
         reclaim_threshold=0.01,
         padded_checkpoints=False,

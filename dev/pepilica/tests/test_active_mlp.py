@@ -38,6 +38,53 @@ def test_block_gradients(rectangular, dtype, tile):
 
 
 @cuda
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+@pytest.mark.parametrize('epilogue', ['separate', 'relu', 'relu_dropout'])
+def test_direct_input_matches_packed_gradients(dtype, epilogue):
+    block = GroupedMLPBlock(
+        (19, 19, 19, 19),
+        (32, 16, 64, 32),
+        slot_ids=(0, 2, 3),
+        dropout=(0.2, 0.0, 0.1, 0.5),
+        epilogue=epilogue,
+    )
+    seed = torch.tensor(2026, device='cuda')
+    for active, batch in [((3, 0), 67), ((2,), 1), ((0, 3), 67)]:
+        x = torch.randn(
+            len(active), batch, 19, device='cuda', dtype=dtype, requires_grad=True
+        )
+        packed = torch.cat(x.unbind(), dim=1)
+        expected = block(packed, active, seed)
+        actual = block(x, active, seed)
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+        dy = torch.randn_like(actual)
+        params = (x, block.weight, block.bias)
+        torch.testing.assert_close(
+            torch.autograd.grad(actual, params, dy),
+            torch.autograd.grad(expected, params, dy),
+            rtol=0,
+            atol=0,
+        )
+        direct = block.prepare(batch, active, member_major=True)
+        assert direct is not block.prepare(batch, active)
+        assert direct is block.prepare(batch, active, member_major=True)
+
+
+@cuda
+def test_direct_input_requires_matching_members():
+    x = torch.randn(2, 7, 16, device='cuda', dtype=torch.bfloat16)
+    layer = GroupedMLPBlock((16, 10), (32, 16))
+    with pytest.raises(ValueError, match='routed members'):
+        layer(x)
+    with pytest.raises(ValueError, match='routed members'):
+        layer(x, (0,))
+    with pytest.raises(ValueError, match='uniform input widths'):
+        layer.prepare(7, member_major=True)
+    with pytest.raises(ValueError, match='rectangular'):
+        GroupedMLPBlock((16, 16), (16, 16))(x)
+
+
+@cuda
 @pytest.mark.parametrize('inputs', [(16, 16), (32, 32)])
 @pytest.mark.parametrize('active', [(1,), (1, 0)])
 def test_fp32_bias_before_bf16_rounding(inputs, active):

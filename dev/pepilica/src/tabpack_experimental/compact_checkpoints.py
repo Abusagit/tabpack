@@ -1,8 +1,27 @@
 """Compact CPU snapshots for the active training runner."""
 
+from itertools import groupby
+
 import torch
 
 import tabpackage._training as training
+
+
+def _copy_selected_rows(block, pieces):
+    """Copy consecutive selected slots as CPU views without a CUDA staging buffer."""
+    wo = bo = 0
+    slots = zip(block.slot_ids, block.parameter_shapes, strict=True)
+    for selected, run in groupby(slots, key=lambda slot: slot[0] in pieces):
+        ids, shapes = zip(*run, strict=True)
+        weights = [h * d for h, d in shapes]
+        biases = [h for h, _ in shapes]
+        end_w, end_b = wo + sum(weights), bo + sum(biases)
+        if selected:
+            w = block.weight[wo:end_w].cpu().split(weights)
+            b = block.bias[bo:end_b].cpu().split(biases)
+            for i, weight, bias in zip(ids, w, b, strict=True):
+                pieces[i].extend((weight, bias))
+        wo, bo = end_w, end_b
 
 
 class CompactCheckpoints:
@@ -10,7 +29,11 @@ class CompactCheckpoints:
 
     def __init__(self, backend):
         self.rows = {}
-        self.columns = backend._columns() if backend.grouped_first else None
+        self.columns = (
+            tuple(torch.tensor(c, device='cpu') for c in backend._columns())
+            if backend.grouped_first
+            else None
+        )
         self.widths = backend.widths
         self.depths = backend.depths
         self.shapes = {
@@ -37,16 +60,10 @@ class CompactCheckpoints:
         if not missing:
             return
 
-        # Transfer each block once. Copy out owned slices so a single retained
-        # model never pins the full block or aliases the next optimizer step.
         pieces = {key.id: [] for key in missing}
         for layer in backend.layers:
-            block = layer.block
-            for i, (weight, bias) in backend._views(
-                block, block.weight.cpu(), block.bias.cpu()
-            ):
-                if i in pieces:
-                    pieces[i].extend((weight.flatten(), bias))
+            _copy_selected_rows(layer.block, pieces)
+        # Each retained row owns its CPU storage independently of the copied spans.
         for key in missing:
             parts = pieces[key.id]
             self.rows[key] = torch.cat(parts) if parts else torch.empty(0)
@@ -74,7 +91,7 @@ class CompactCheckpoints:
                 if columns is None:
                     weight[local, :h, :d].copy_(value)
                 else:
-                    weight[local, :h].index_copy_(1, torch.tensor(columns), value)
+                    weight[local, :h].index_copy_(1, columns, value)
                 bias[local, :h].copy_(row[end : end + h])
                 offsets[local] = end + h
             name = f'backbone.blocks.{layer}.linear'

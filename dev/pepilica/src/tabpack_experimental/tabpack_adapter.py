@@ -58,6 +58,7 @@ class ActiveTabPackBackend:
         *,
         grouped_first=True,
         compact_embeddings=False,
+        direct_input=None,
         grouped_head=False,
         reclaim_threshold=None,
         rectangular_epilogue='separate',
@@ -86,6 +87,9 @@ class ActiveTabPackBackend:
             and type(model.num_module) is not pack_nn.CosineEmbeddingsPack
         ):
             raise ValueError('Compact embeddings require CosineEmbeddingsPack')
+        can_use_direct = grouped_first and model.num_module is None
+        if direct_input and not can_use_direct:
+            raise ValueError('Direct input requires a grouped, unembedded first layer')
         self.compact_embeddings, self.grouped_head = compact_embeddings, grouped_head
         self.embedding_calls = self.head_calls = 0
         self.model, self.optimizer, self.ids = model, optimizer, ids
@@ -131,6 +135,17 @@ class ActiveTabPackBackend:
             dropout=self.dropout,
             tile=64,
         )
+        eligible = (
+            can_use_direct
+            and not self.mlp.input_layer.square
+            and all(width == first.max_in_features for width in self.input_widths)
+        )
+        if direct_input and not eligible:
+            raise ValueError(
+                'Direct input requires a rectangular layer with uniform input widths'
+            )
+        self.direct_input = eligible if direct_input is None else direct_input
+        self.direct_input_calls = 0
         self.layers = []
         pairs = [
             (block, backbone.blocks[i + 1].linear)
@@ -305,12 +320,26 @@ class ActiveTabPackBackend:
         if ids not in self.input_transfers:
             with torch.inference_mode(False):
                 self.input_transfers[ids] = FeatureColumnTransfer(
-                    self._columns(), ids, device=device
+                    self._columns(),
+                    ids,
+                    device=device,
+                    numerical_width=(
+                        self.model._n_numerical_features
+                        * self.model.num_module.max_d_embedding
+                        if self.compact_embeddings
+                        else None
+                    ),
                 )
             if len(self.input_transfers) > 32:
                 self.input_transfers.popitem(last=False)
         self.input_transfers.move_to_end(ids)
         return self.input_transfers[ids]
+
+    def _first_input(self, x, ids, dtype):
+        if self.direct_input:
+            self.direct_input_calls += 1
+            return x.to(dtype=dtype, memory_format=torch.contiguous_format).contiguous()
+        return self._features(ids, x.device).pack(x, dtype)
 
     def _hidden(self, compact, ids):
         if self.mlp.training != self.model.backbone.training:
@@ -342,7 +371,6 @@ class ActiveTabPackBackend:
         )
         source = num if num is not None else cat
         transfer = self.prepare(source.size(1), source.device, ids)
-        plan = self._features(ids, source.device)
         module = model.num_module
         if self.compact_embeddings:
             compact = CompactCosine.apply(
@@ -352,7 +380,7 @@ class ActiveTabPackBackend:
                 pack_nn._get_tensor_pack(module.bias, pack_idx),
                 pack_nn._get_tensor_pack(module.elementwise_affine_weight, pack_idx),
                 pack_nn._get_tensor_pack(module.elementwise_affine_bias, pack_idx),
-                plan,
+                self._features(ids, source.device),
                 dtype,
             )
             self.embedding_calls += 1
@@ -360,8 +388,9 @@ class ActiveTabPackBackend:
             if module is not None:
                 num = module(num, pack_idx).flatten(-2)
             features = [x for x in (num, cat) if x is not None]
-            compact = plan.pack(
+            compact = self._first_input(
                 features[0] if len(features) == 1 else torch.cat(features, dim=-1),
+                ids,
                 dtype,
             )
             del features, num
@@ -393,7 +422,7 @@ class ActiveTabPackBackend:
             return self._evaluate_members(x, ids)
         transfer = self.prepare(x.shape[1], x.device, ids)
         if self.grouped_first:
-            compact = self._features(ids, x.device).pack(x, dtype)
+            compact = self._first_input(x, ids, dtype)
         else:
             compact = _Pack.apply(x, transfer, dtype)
         output = self._hidden(compact, ids)

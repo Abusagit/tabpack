@@ -1,5 +1,7 @@
 """Transfers at the native TabPack / active-only activation boundaries."""
 
+from functools import cached_property
+from itertools import accumulate
 from typing import Any
 
 import torch
@@ -8,6 +10,7 @@ import triton.language as tl
 from torch.autograd.function import once_differentiable
 
 TRANSFER_BLOCK = 1024
+HEAD_BLOCK = 32
 
 
 @triton.jit(
@@ -127,7 +130,8 @@ class ActivationTransfer(MatrixTransfer):
 
     def __init__(self, shapes, padded_shape, device):
         self.padded_shape = tuple(padded_shape)
-        self.row_stride = sum(columns for _, columns in shapes)
+        self.widths = tuple(columns for _, columns in shapes)
+        self.row_stride = sum(self.widths)
         self.compact_shape = (padded_shape[1], self.row_stride)
         self.size = self.compact_shape[0] * self.row_stride
         descriptors, tasks = [], []
@@ -141,6 +145,16 @@ class ActivationTransfer(MatrixTransfer):
             offset += columns
         self.descriptors = torch.tensor(descriptors, dtype=torch.int64, device=device)
         self.tasks = torch.tensor(tasks, dtype=torch.int32, device=device)
+
+    @cached_property
+    def head_tiles(self):
+        counts = (triton.cdiv(width, HEAD_BLOCK) for width in self.widths)
+        offsets = list(accumulate(counts, initial=0))
+        with torch.inference_mode(False):
+            prefix = torch.tensor(
+                offsets, dtype=torch.int32, device=self.descriptors.device
+            )
+        return prefix, offsets[-1]
 
 
 class _Pack(torch.autograd.Function):

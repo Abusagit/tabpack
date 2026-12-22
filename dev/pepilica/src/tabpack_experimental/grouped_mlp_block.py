@@ -210,9 +210,9 @@ class _SquareGemm:
 
 
 class _RectangularGemm:
-    def __init__(self, shapes, batch, active, device, tile):
+    def __init__(self, shapes, batch, active, device, tile, *, member_major):
         self.plan = RectangularFixedSlotPlan(
-            shapes, batch, active, device=device, tile=tile
+            shapes, batch, active, device=device, tile=tile, member_major=member_major
         )
         for name in ('inputs', 'outputs', 'weight_size', 'bias_size', 'batch'):
             setattr(self, name, getattr(self.plan, name))
@@ -442,7 +442,7 @@ class GroupedMLPBlock(nn.Module):
     def participants(self, active):
         return tuple(i for i in active if i in self.slot_index)
 
-    def prepare(self, batch, active=None, participating=None):
+    def prepare(self, batch, active=None, participating=None, *, member_major=False):
         active = active_members(active, len(self.shapes))
         selected = (
             self.participants(active)
@@ -459,7 +459,9 @@ class GroupedMLPBlock(nn.Module):
             raise ValueError('Rectangular blocks must transform every active candidate')
         if batch < 1:
             raise ValueError('Expected a positive batch size')
-        key = (batch, active, selected, self.weight.device, self.tile)
+        if member_major and self.square:
+            raise ValueError('Member-major input requires a rectangular layer')
+        key = (batch, active, selected, self.weight.device, self.tile, member_major)
         if key not in self._plans:
             layout = active
             with torch.inference_mode(False):
@@ -480,6 +482,7 @@ class GroupedMLPBlock(nn.Module):
                         tuple(self.slot_index[i] for i in active),
                         self.weight.device,
                         (self.tile, self.tile, 32),
+                        member_major=member_major,
                     )
                 mask = torch.tensor(
                     [
@@ -522,17 +525,24 @@ class GroupedMLPBlock(nn.Module):
 
     def forward(self, x, active=None, seed=None, *, participating=None):
         if (
-            x.ndim != 2
+            x.ndim not in (2, 3)
             or not x.is_contiguous()
             or x.device.type != 'cuda'
             or x.device != self.weight.device
             or x.dtype not in (torch.float16, torch.bfloat16)
         ):
-            raise ValueError(
-                'Expected contiguous CUDA FP16/BF16 batch-major activations'
-            )
-        plan = self.prepare(x.shape[0], active, participating)
-        if x.shape[1] != plan.inputs:
+            raise ValueError('Expected contiguous CUDA FP16/BF16 activations')
+        member_major = x.ndim == 3
+        if member_major:
+            active = active_members(active, len(self.shapes))
+            if len(active) != x.size(0) or any(
+                self.input_widths[i] != x.size(2) for i in active
+            ):
+                raise ValueError('Direct input does not match the routed members')
+        plan = self.prepare(
+            x.size(-2), active, participating, member_major=member_major
+        )
+        if not member_major and x.shape[1] != plan.inputs:
             raise ValueError('Input width does not match the routed layout')
         dropout = self.training and plan.has_dropout
         if dropout and plan.stochastic and seed is None:

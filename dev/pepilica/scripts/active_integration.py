@@ -147,6 +147,7 @@ def runner_context(args, selected, optimizer_options):
                     hyperparameters,
                     grouped_first=grouped_first,
                     compact_embeddings=selected.compact_embeddings,
+                    direct_input=selected.direct_input,
                     grouped_head=selected.grouped_head,
                     reclaim_threshold=selected.reclaim_threshold,
                     rectangular_epilogue=selected.rectangular_epilogue,

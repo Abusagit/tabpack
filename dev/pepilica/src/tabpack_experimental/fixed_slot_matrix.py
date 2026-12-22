@@ -136,15 +136,26 @@ class FixedSlotGemm:
 
 
 class RectangularFixedSlotPlan:
-    """Batch-major active-only linear plans with fixed parameter slots."""
+    """Grouped linear plans with optional member-major input and dX."""
 
-    def __init__(self, shapes, batch, active=None, *, device='cuda', tile=(64, 64, 32)):
+    def __init__(
+        self,
+        shapes,
+        batch,
+        active=None,
+        *,
+        device='cuda',
+        tile=(64, 64, 32),
+        member_major=False,
+    ):
         self.shapes = matrix_shapes(shapes)
         self.batch = int(batch)
         if self.batch < 1:
             raise ValueError('Expected a positive batch size')
         self.active = active_members(active, len(self.shapes))
         layout = self.active
+        if member_major and len({self.shapes[i][1] for i in layout}) > 1:
+            raise ValueError('Member-major input requires uniform input widths')
         offsets = {}
         self.inputs = self.outputs = 0
         for i in layout:
@@ -158,15 +169,14 @@ class RectangularFixedSlotPlan:
         bo = wo = 0
         for i, (h, d) in enumerate(self.shapes):
             xo, yo = offsets.get(i, (0, 0))
-            fw.append(
-                (xo, wo, yo, batch, h, d, self.inputs, 1, 1, d, self.outputs, 0, bo)
-            )
-            dx.append(
-                (yo, wo, xo, batch, d, h, self.outputs, 1, d, 1, self.inputs, 0, 0)
-            )
-            dw.append(
-                (yo, xo, wo, h, d, batch, 1, self.outputs, self.inputs, 1, d, 0, 0)
-            )
+            # X and dX follow the local route. Y stays batch-major and W stays fixed.
+            stride = self.inputs
+            if member_major:
+                xo *= batch
+                stride = d
+            fw.append((xo, wo, yo, batch, h, d, stride, 1, 1, d, self.outputs, 0, bo))
+            dx.append((yo, wo, xo, batch, d, h, self.outputs, 1, d, 1, stride, 0, 0))
+            dw.append((yo, xo, wo, h, d, batch, 1, self.outputs, stride, 1, d, 0, 0))
             if i in self.active:
                 bt.extend((i, n) for n in range((h + 31) // 32))
             bo += h
@@ -210,6 +220,9 @@ def _feature_columns(
         tl.store(DST + j, value, row < BATCH)
 
 
+BACKWARD_COLUMNS = 16
+
+
 class FeatureColumnTransfer:
     """Gather selected feature columns into active-only batch-major storage.
 
@@ -217,23 +230,31 @@ class FeatureColumnTransfer:
     because flattened numerical embeddings contain per-feature padding gaps.
     """
 
-    def __init__(self, columns, active, *, device):
+    def __init__(self, columns, active, *, device, numerical_width=None):
         active = active_members(active, len(columns))
         if any(not c or min(c) < 0 or len(set(c)) != len(c) for c in columns):
             raise ValueError('Expected distinct nonnegative feature columns per member')
-        local = {member: i for i, member in enumerate(active)}
         self.active = active
-        layout = active
-        self.width = sum(len(columns[i]) for i in layout)
-        self.max_column = max(max(columns[i]) for i in active) if active else -1
+        flat = [j for i in active for j in columns[i]]
+        self.width = len(flat)
+        self.max_column = max(flat, default=-1)
         self.members = torch.tensor(
-            [local.get(i, -1) for i in layout for _ in columns[i]],
+            [local for local, i in enumerate(active) for _ in columns[i]],
             device=device,
             dtype=torch.int64,
         )
-        self.columns = torch.tensor(
-            [j for i in layout for j in columns[i]], device=device, dtype=torch.int64
-        )
+        self.columns = torch.tensor(flat, device=device, dtype=torch.int64)
+        self.numerical_width = numerical_width
+        self.numerical_tiles = None
+        if numerical_width is not None and self.max_column >= numerical_width:
+            # Build the sparse schedule while the native column map is still local.
+            block = BACKWARD_COLUMNS
+            ids = [
+                start // block
+                for start in range(0, self.width, block)
+                if min(flat[start : start + block]) < numerical_width
+            ]
+            self.numerical_tiles = torch.tensor(ids, device=device, dtype=torch.int32)
 
     def pack(self, source, dtype):
         if (

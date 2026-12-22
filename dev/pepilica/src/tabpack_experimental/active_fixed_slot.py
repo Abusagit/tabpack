@@ -241,7 +241,8 @@ class ActiveFixedSlotMLP(nn.Module):
     """Routed [batch, sum(active widths)] MLP with optional grouped input layer.
 
     Depths count square hidden blocks. With input_widths, a rectangular block
-    precedes them. Each square block stores permanent slots only for candidates
+    accepts compact columns or [active members, batch, features] as input.
+    Each square block stores permanent slots only for candidates
     whose depth includes it. Shallower active candidates carry their inputs.
     Batch size is inferred from tensors. The optional constructor batch is a
     default for callers that explicitly prebuild plans with prepare().
@@ -404,12 +405,13 @@ class ActiveFixedSlotMLP(nn.Module):
 
     def forward(self, x, active=None):
         active = self._ids(range(len(self.widths)) if active is None else active)
+        # The input block validates member-major geometry against the route.
         inputs = self.widths if self.input_widths is None else self.input_widths
-        expected_width = sum(inputs[i] for i in active)
         if (
-            x.ndim != 2
-            or x.shape[0] < 1
-            or x.shape[1] != expected_width
+            x.ndim not in (2, 3)
+            or x.shape[-2] < 1
+            or (x.ndim == 3 and self.input_layer is None)
+            or (x.ndim == 2 and x.shape[1] != sum(inputs[i] for i in active))
             or not x.is_contiguous()
             or x.device != self._parameter().device
             or x.dtype not in (torch.float16, torch.bfloat16)

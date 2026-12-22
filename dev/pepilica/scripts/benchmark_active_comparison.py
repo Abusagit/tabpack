@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from dev.pepilica.scripts import DEFAULT_VARIANT
+from dev.pepilica.scripts.compile_options import validate_compile_options
 
 ROOT = Path(__file__).resolve().parents[3]
 VARIANTS = ('native', 'active_square_matrices_only', 'active_grouped_first')
@@ -355,16 +356,16 @@ def main(argv=None):
     config = args.config.resolve()
     config_text = config.read_text()
     cfg = json.loads(config_text)
-    if any(
-        cfg.get(k)
-        for k in (
-            'compile_model',
-            'compile_model_numerical_embeddings',
-            'compile_model_first_block',
-            'compile_optimizer_muon_newton_schulz',
-        )
-    ):
-        p.error('Choose an eager config with all compile flags disabled')
+    for variant in args.variants:
+        try:
+            validate_compile_options(
+                variant,
+                cfg,
+                has_embeddings=bool(cfg.get('embedding_dims')),
+                grouped_muon=cfg.get('use_cublas_muon', False),
+            )
+        except ValueError as error:
+            p.error(str(error))
     if cfg.get('autocast', cfg.get('autocast_dtype', 'bfloat16')) != 'bfloat16':
         p.error('The active-only backends require BF16 autocast')
     out = (

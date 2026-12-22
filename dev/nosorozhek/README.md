@@ -41,14 +41,29 @@ With pytest installed, run the tests from the repository root using
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m pytest dev/nosorozhek/tests/
 ```
 
-### Optional CUDA graph replay for Gram Muon
+### Optional CUDA Graph replay for Triton Muon
 
-Set `newton_schulz_algorithm='gram', gram_cuda_graph=True` on
-`TritonMuonAdamWPack`. Packs selected for Gram by the FLOP heuristic copy each fresh update into a
-persistent buffer and replay the captured orthogonalization. The first call
-pays for warmup and capture. A change in the plan, step count, input dtype,
-or CUDA stream requires a new capture. Compacted updates use the existing
-fallback. Other packs keep the existing standard fallback. Replay is disabled by default.
+Set these keyword arguments on `TritonMuonAdamWPack`. Replay is off by default.
 
-The benchmark case is `linear-gram-graph-muon-noskip`. Compare it with
-`linear-gram-muon-noskip` on the same config.
+| Algorithm | Flag | Which full packs replay | Benchmark with Triton linear |
+|---|---|---|---|
+| `standard` (default) | `ns_cuda_graph=True` | All standard iterations | `linear-standard-graph-muon-noskip` |
+| `gram` | `gram_cuda_graph=True` | Only packs selected for Gram | `linear-gram-graph-muon-noskip` |
+| `gram` | `ns_cuda_graph=True` | Both Gram and standard, according to the existing FLOP heuristic | `linear-auto-graph-muon-noskip` |
+
+Choose one flag. Compare standard replay with `linear-muon-noskip`, and the two
+Gram policies with `linear-gram-muon-noskip`. For example, from the repository root:
+
+```bash
+PYTHONPATH=src:. python -m dev.nosorozhek.scripts.run_benchmark \
+  --case linear-muon-noskip --case linear-standard-graph-muon-noskip \
+  --output-dir .cache/standard-replay
+```
+
+Only orthogonalization is captured. Each plan retains an input, output and graph
+pool. Standard iterations cast directly into a BF16 input buffer. Gram keeps
+the original input precision until normalization. The first call warms up and
+captures. A different plan, step count, input dtype or CUDA stream requires a
+new capture. Zero iterations and nested capture use the eager implementation.
+Compacted updates keep the existing fallback. Consume or clone the output of a
+direct plan call before the next replay overwrites it.

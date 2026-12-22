@@ -1,0 +1,58 @@
+{
+  "name": "homecredit",
+  "seed": 0,
+  "n_models": 16,
+  "max_ensemble_size": 32,
+  "widths": [
+    256,
+    384,
+    512
+  ],
+  "depth_min": 1,
+  "depth_max": 4,
+  "dropout_max": 0.5,
+  "adamw_lr": [
+    0.0001,
+    0.005
+  ],
+  "muon_lr": [
+    0.001,
+    0.1
+  ],
+  "weight_decay": [
+    0.001,
+    1.0
+  ],
+  "batch_size": 256,
+  "max_epochs": null,
+  "inference_batch_size": 256,
+  "model_patience": 16,
+  "ensemble_patience": 32,
+  "profile_epoch": 3,
+  "dataset": "homecredit-default",
+  "embedding_dims": [
+    4,
+    8,
+    16,
+    32
+  ],
+  "init_scale": [
+    0.001,
+    20.0
+  ],
+  "autocast": "bfloat16",
+  "use_cublas_muon": false,
+  "muon_skip_zero_updates": false,
+  "width_seed": 0,
+  "kernels": {
+    "layout": "active_grouped_first",
+    "rectangular_epilogue": "relu_dropout",
+    "square_epilogue": "relu_dropout",
+    "newton_schulz_algorithm": "gram",
+    "gram_split_k": 2,
+    "first_optimizer_tile": 64,
+    "backbone_autotune": true
+  },
+  "compile_model": true,
+  "compile_optimizer_muon_newton_schulz": false
+}

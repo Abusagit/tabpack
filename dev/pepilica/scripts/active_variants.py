@@ -12,6 +12,7 @@ from unittest.mock import patch
 import tabpackage._training as training
 from common import run
 from dev.pepilica.scripts import DEFAULT_VARIANT
+from dev.pepilica.scripts.compile_options import validate_compile_options
 from dev.pepilica.scripts.epoch_windows import CandidateTracker, EpochWindows
 
 
@@ -147,10 +148,12 @@ def main(argv=None):
             return original_variants['native'](record_hyperparameters(kwargs))
 
         def active(kwargs, *, grouped_first):
-            if any(kwargs.get(key, False) for key in run.COMPILE_KEYS):
-                raise ValueError(
-                    'This comparison requires all torch.compile flags disabled'
-                )
+            validate_compile_options(
+                selected.variant,
+                kwargs,
+                has_embeddings=bool(kwargs['model'].get('numerical_embeddings')),
+                grouped_muon=kwargs['optimizer'].get('muon_backend') == 'grouped',
+            )
             from tabpack_experimental.tabpack_adapter import ActiveTabPackBackend
 
             hyperparameters = kwargs['per_model_hyperparameters']
@@ -188,6 +191,9 @@ def main(argv=None):
         try:
             report = run.main(common_argv)
             if args.out is not None:
+                compile_flags = {
+                    key: bool(report['config'].get(key)) for key in run.COMPILE_KEYS
+                }
                 metadata = {
                     'runner': 'common.run',
                     'layout': 'active-only activations; fixed parameter slots'
@@ -203,7 +209,8 @@ def main(argv=None):
                     if selected.variant == 'active_grouped_first'
                     else None,
                     'hidden_tiles': [64, 64] if backends else None,
-                    'torch_compile': False,
+                    'torch_compile': any(compile_flags.values()),
+                    'compile_flags': compile_flags,
                     'cuda_graph_replay': False,
                     'routing_changes': tracker.routes,
                     'remaining_candidates': tracker.snapshot(),

@@ -210,6 +210,82 @@ class Instrumenter:
         self._epoch = 1
         self.last_phase = None
 
+    track_compilation = False
+
+    @staticmethod
+    def _compile_counts():
+        from torch._dynamo.utils import counters
+
+        return counters['stats']['unique_graphs'], sum(counters['graph_break'].values())
+
+    def _track_graphs(self, name):
+        if self.step == 0:
+            if name == 'forward':
+                self._before_forward, self._initial_breaks = self._compile_counts()
+            elif name == 'loss':
+                self._forward_graphs = self._compile_counts()[0] - self._before_forward
+        if (
+            name in STEP_START_PHASES
+            and self._recording(name)[0]
+            and not hasattr(self, '_timed_start')
+        ):
+            self._timed_start = self._compile_counts()[0]
+
+    def record_kernels(self, config, model, optimizer, backend):
+        layers = [b.linear for b in model.backbone.blocks] + [model.output]
+        self.kernel_dispatch = {
+            'settings': dataclasses.asdict(config),
+            'optimizer': type(optimizer).__name__,
+            'layers': [],
+        }
+        active = (
+            {}
+            if backend is None
+            else {
+                (0 if layer is None else layer + 1): block
+                for block, _, layer in backend.layers
+            }
+        )
+        if (
+            self.track_compilation
+            and hasattr(self, '_timed_start')
+            and hasattr(self, '_forward_graphs')
+        ):
+            graphs, breaks = getattr(self, '_timed_end', None) or self._compile_counts()
+            self.kernel_dispatch['compilation'] = {
+                'forward_graphs': self._forward_graphs,
+                'timed_graphs': graphs - self._timed_start,
+                'graph_breaks': breaks - self._initial_breaks,
+            }
+        for i, layer in enumerate(layers):
+            row = {'linear': type(active.get(i, layer)).__name__}
+            if i in active:
+                row['epilogue'] = (
+                    config.square_epilogue if i else config.rectangular_epilogue
+                )
+            elif hasattr(layer, '_prefix_cache'):
+                row['full_pack_batches'] = sorted(layer._prefix_cache)
+                row['coo_plans'] = len(getattr(layer, '_coo_cache', {}))
+            plan = getattr(optimizer, '_plans', {}).get(layer)
+            if plan is not None:
+                obj = plan[1]
+                row.update(
+                    plan=type(obj).__name__, captures=obj.captures, replays=obj.replays
+                )
+            runtime = getattr(optimizer, '_grouped_runtimes', {}).get(id(layer.weight))
+            if runtime is not None and runtime.plan is not None:
+                row['bx'] = runtime.plan.wide_backend
+            self.kernel_dispatch['layers'].append(row)
+        if backend is not None:
+            if config.backbone_autotune:
+                self.kernel_dispatch['autotune'] = backend.tuning_results()
+            self.kernel_dispatch.update(
+                active_calls=backend.calls,
+                fallbacks=backend.fallback_calls,
+                active_ids=backend.ids.copy(),
+                syncs=backend.syncs,
+            )
+
     def attach_model(self, model):
         """Time the actual packed modules, including indexed backbone calls."""
         if self.track_sparsity:
@@ -275,6 +351,8 @@ class Instrumenter:
             if self.mode == 'memory':
                 return self._memory_phase(name, False, 0)
             return contextlib.nullcontext()
+        if self.track_compilation:
+            self._track_graphs(name)
         if name in STEP_START_PHASES:
             if (
                 self._model_ref is not None
@@ -309,6 +387,9 @@ class Instrumenter:
             and self.schedule.active
             and self.step >= self.start_step + self.schedule.total
         ):
+            if self.track_compilation:
+                # Validation or a later pack change can trigger more compilation.
+                self._timed_end = self._compile_counts()
             self._end()
 
         if self.step == self.stop_after:
@@ -498,6 +579,8 @@ class Instrumenter:
         }
         if self.mode == 'torch':
             res['traces'] = self._n_traces
+        if hasattr(self, 'kernel_dispatch'):
+            res['kernel_dispatch'] = self.kernel_dispatch
         if self._sparsity:
             res['backbone_sparsity'] = self._sparsity
         if self.mode == 'timing' and self._events:

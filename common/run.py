@@ -136,6 +136,19 @@ def _sigmoid_squeeze(x):
 def build_train_kwargs(cfg, meta, datasets, max_epochs):
     if not isinstance(cfg.get('use_cublas_muon', False), bool):
         raise TypeError('use_cublas_muon must be a boolean')
+    kernels = cfg.get('kernels')
+    if kernels is not None:
+        from tabpackage._kernels.config import KernelConfig
+
+        if not isinstance(kernels, dict):
+            raise TypeError('kernels must be a mapping')
+        if cfg.get('use_cublas_muon') and kernels.get('layout', 'padded') == 'padded':
+            kernels = {'muon': 'cublas', **kernels}
+        plan = KernelConfig.parse(kernels)
+        if 'use_cublas_muon' in cfg and cfg['use_cublas_muon'] != (
+            plan.muon == 'cublas'
+        ):
+            raise ValueError('Conflicting use_cublas_muon and kernels.muon')
     loss_fn, metric, transform, metric_name = make_task(meta)
     criterion = tabpackage.EvalCriterionConfig(
         dataset='val',
@@ -153,6 +166,7 @@ def build_train_kwargs(cfg, meta, datasets, max_epochs):
         'forward_impl': cfg.get('forward_impl', 'indexed'),
     }
     return {
+        **({'kernels': kernels} if kernels is not None else {}),
         'datasets': datasets,
         'n_models': cfg['n_models'],
         'model': model,
@@ -404,6 +418,13 @@ def main(argv=None):
         p.error('num_steps must be a positive integer')
     if args.layer_timings and args.profile != 'timing':
         p.error('--layer-timings requires --profile timing')
+    if cfg.get('kernels') is not None:
+        if args.variant != 'native':
+            p.error('Choose either a variant or explicit kernels')
+        if args.mode == 'infer':
+            p.error('Explicit kernels apply to training only')
+        if args.layer_timings and cfg['kernels'].get('layout', 'padded') != 'padded':
+            p.error('Native layer timers cannot observe the active backbone')
     if args.sparsity and (args.mode != 'train' or args.profile == 'none'):
         p.error('--sparsity requires training with profiling enabled')
     if args.stop_after_profile and (
@@ -463,6 +484,12 @@ def main(argv=None):
     if args.mode == 'train':
         epoch = args.epoch or (1 if num_steps else cfg.get('profile_epoch', 3))
         train_inst = make_inst((epoch - 1) * steps_per_epoch)
+        if (
+            cfg.get('compile_model')
+            and cfg.get('kernels') is not None
+            and args.profile == 'timing'
+        ):
+            train_inst.track_compilation = True
         if args.sparsity:
             if not hasattr(train_inst, 'track_sparsity'):
                 p.error('this profiling wrapper does not support --sparsity')

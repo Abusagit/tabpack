@@ -4,90 +4,14 @@ from itertools import accumulate
 
 import torch
 import triton
-import triton.language as tl
 from torch import Tensor
 
 from tabpackage import nn
 
-from .utils import _locate_matrix, resolve_matmul_dtypes
+from .grouped_gemm import _grouped_gemm
+from .utils import resolve_matmul_dtypes
 
 Options = tuple[int, int, int, int, int]
-
-
-@triton.jit
-def _grouped_gemm(
-    A,
-    B,
-    C,
-    D,
-    sizes,
-    prefix,
-    count,
-    AM,
-    AR,
-    AC,
-    BM,
-    BR,
-    BC,
-    CM,
-    CR,
-    CC,
-    DM,
-    DR,
-    DC,
-    ALPHA: tl.constexpr,
-    BETA: tl.constexpr,
-    BLOCK_M: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-    SEARCH_STEPS: tl.constexpr,
-    ACC_DTYPE: tl.constexpr,
-    INPUT_PRECISION: tl.constexpr,
-):
-    """Write one tile of D = ALPHA * (A @ B) + BETA * C per program.
-
-    sizes holds the M, N, and K dimensions for count matrices. prefix holds
-    their cumulative tile counts. The M/R/C suffixes on A/B/C/D stride
-    arguments mean matrix, row, and column. BLOCK_M/N/K set tile sizes.
-    Binary search picks the matrix, then the loop reduces over its valid K.
-    """
-    pid = tl.program_id(0)
-    matrix = _locate_matrix(prefix, count, pid, SEARCH_STEPS)
-    local = pid - tl.load(prefix + matrix)
-    m = tl.load(sizes + matrix)
-    n = tl.load(sizes + count + matrix)
-    k = tl.load(sizes + 2 * count + matrix)
-    column_tiles = tl.cdiv(n, BLOCK_N)
-    r = (local // column_tiles) * BLOCK_M + tl.arange(0, BLOCK_M)
-    c = (local % column_tiles) * BLOCK_N + tl.arange(0, BLOCK_N)
-    acc = tl.zeros((BLOCK_M, BLOCK_N), ACC_DTYPE)
-    for start in range(tl.cdiv(k, BLOCK_K)):
-        q = start * BLOCK_K + tl.arange(0, BLOCK_K)
-        a = tl.load(
-            A + matrix * AM + r[:, None] * AR + q[None, :] * AC,
-            (r[:, None] < m) & (q[None, :] < k),
-            other=0,
-        )
-        b = tl.load(
-            B + matrix * BM + q[:, None] * BR + c[None, :] * BC,
-            (q[:, None] < k) & (c[None, :] < n),
-            other=0,
-        )
-        acc = tl.dot(a, b, acc, input_precision=INPUT_PRECISION)
-    if BETA != 0:
-        add = tl.load(
-            C + matrix * CM + r[:, None] * CR + c[None, :] * CC,
-            (r[:, None] < m) & (c[None, :] < n),
-            other=0,
-        )
-        acc = ALPHA * acc + BETA * add.to(ACC_DTYPE)
-    else:
-        acc = ALPHA * acc
-    tl.store(
-        D + matrix * DM + r[:, None] * DR + c[None, :] * DC,
-        acc,
-        (r[:, None] < m) & (c[None, :] < n),
-    )
 
 
 class NewtonSchulz:
@@ -100,7 +24,14 @@ class NewtonSchulz:
             if module.out_features is None
             else module.out_features.tolist()
         )
-        cols = [module.max_in_features] * module.pack_size
+        cols = (
+            module.in_features.tolist()
+            if (
+                getattr(module, 'enable_dense_input_optimization', False)
+                and module.in_features is not None
+            )
+            else [module.max_in_features] * module.pack_size
+        )
         self.transpose = module.max_out_features > module.max_in_features
         if self.transpose:
             rows, cols = cols, rows
@@ -114,12 +45,18 @@ class NewtonSchulz:
                 triton.cdiv(r, block_m) * triton.cdiv(c, block_n) for r, c in zip(m, n)
             )
             prefix = list(accumulate(counts, initial=0))
-            gemm_flops.append(sum(
-                2 * triton.cdiv(r, block_m) * block_m
-                * triton.cdiv(c, block_n) * block_n
-                * triton.cdiv(d, block_k) * block_k
-                for r, c, d in zip(m, n, k)
-            ))
+            gemm_flops.append(
+                sum(
+                    2
+                    * triton.cdiv(r, block_m)
+                    * block_m
+                    * triton.cdiv(c, block_n)
+                    * block_n
+                    * triton.cdiv(d, block_k)
+                    * block_k
+                    for r, c, d in zip(m, n, k)
+                )
+            )
             return (
                 torch.tensor([m, n, k], dtype=torch.int32, device=device),
                 torch.tensor(prefix, dtype=torch.int32, device=device),
@@ -166,7 +103,7 @@ class NewtonSchulz:
         if output.dtype != dtype or (beta != 0 and addend.dtype != dtype):
             raise TypeError('Newton-Schulz GEMM buffers must have matching dtypes')
         sizes, prefix, tiles = self.layouts[op]
-        block_m, block_n, block_k, num_warps, num_stages = self.options
+        block_m, block_n, *_ = self.options
         _grouped_gemm[(tiles,)](
             lhs,
             rhs,
@@ -181,12 +118,16 @@ class NewtonSchulz:
             *output.stride(),
             alpha,
             beta,
-            block_m,
-            block_n,
-            block_k,
+            HAS_ADDEND=beta != 0,
+            BLOCK_M=block_m,
+            BLOCK_N=block_n,
             SEARCH_STEPS=lhs.shape[0].bit_length(),
             ACC_DTYPE=acc_dtype,
             INPUT_PRECISION=input_precision,
-            num_warps=num_warps,
-            num_stages=num_stages,
+            COMPACT=False,
+            TRANSPOSE_A=False,
+            TRANSPOSE_B=False,
+            TRANSPOSE_C=False,
+            TRANSPOSE_D=False,
+            HAS_BIAS=False,
         )

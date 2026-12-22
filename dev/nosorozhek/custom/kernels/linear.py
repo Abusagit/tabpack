@@ -8,9 +8,17 @@ import triton.language as tl
 from torch import Tensor
 from torch.autograd import Function
 
-from .utils import _locate_matrix, resolve_matmul_dtypes
+from .utils import GEMM_CONFIGS, _locate_matrix, resolve_matmul_dtypes
 
 
+@triton.autotune(
+    configs=GEMM_CONFIGS,
+    key=[
+        'n_matrices', 'padded_m', 'padded_n', 'padded_k',
+        'BLOCK_M', 'BLOCK_N', 'TRANSPOSE_LHS', 'TRANSPOSE_RHS',
+        'HAS_BIAS', 'INPUT_PRECISION',
+    ],
+)
 @triton.jit
 def _packed_matmul(
     lhs_ptr,
@@ -140,7 +148,7 @@ class _TritonLinearFunction(Function):
             total_x,
             total_weight,
         ) = layout
-        block_m, block_n, block_k, num_warps, num_stages = options
+        block_m, block_n, *_ = options
         max_out, max_in = weight.shape[-2:]
         _, acc_dtype, input_precision = resolve_matmul_dtypes(x, weight)
         # The Triton kernel computes offsets for contiguous row-major buffers.
@@ -162,7 +170,6 @@ class _TritonLinearFunction(Function):
             max_in,
             BLOCK_M=block_m,
             BLOCK_N=block_n,
-            BLOCK_K=block_k,
             SEARCH_STEPS=x.shape[0].bit_length(),
             INPUT_PRECISION=input_precision,
             ACC_DTYPE=acc_dtype,
@@ -170,15 +177,12 @@ class _TritonLinearFunction(Function):
             TRANSPOSE_RHS=True,
             bias_ptr=bias,
             HAS_BIAS=bias.numel() > 0,
-            num_warps=num_warps,
-            num_stages=num_stages,
         )
         ctx.save_for_backward(
             x, weight, bias, in_sizes, out_sizes, prefix_x, prefix_weight
         )
         ctx.max_in, ctx.max_out = max_in, max_out
-        ctx.block_m, ctx.block_n, ctx.block_k = block_m, block_n, block_k
-        ctx.num_warps, ctx.num_stages = num_warps, num_stages
+        ctx.block_m, ctx.block_n = block_m, block_n
         ctx.total_x, ctx.total_weight = total_x, total_weight
         return output
 
@@ -206,7 +210,6 @@ class _TritonLinearFunction(Function):
             ctx.max_out,
             BLOCK_M=ctx.block_m,
             BLOCK_N=ctx.block_n,
-            BLOCK_K=ctx.block_k,
             SEARCH_STEPS=x.shape[0].bit_length(),
             INPUT_PRECISION=input_precision,
             ACC_DTYPE=acc_dtype,
@@ -214,8 +217,6 @@ class _TritonLinearFunction(Function):
             TRANSPOSE_RHS=False,
             bias_ptr=None,
             HAS_BIAS=False,
-            num_warps=ctx.num_warps,
-            num_stages=ctx.num_stages,
         )
         _packed_matmul[(ctx.total_weight,)](
             grad_output,
@@ -231,7 +232,6 @@ class _TritonLinearFunction(Function):
             x.shape[1],
             BLOCK_M=ctx.block_m,
             BLOCK_N=ctx.block_n,
-            BLOCK_K=ctx.block_k,
             SEARCH_STEPS=x.shape[0].bit_length(),
             INPUT_PRECISION=input_precision,
             ACC_DTYPE=acc_dtype,
@@ -239,8 +239,6 @@ class _TritonLinearFunction(Function):
             TRANSPOSE_RHS=False,
             bias_ptr=None,
             HAS_BIAS=False,
-            num_warps=ctx.num_warps,
-            num_stages=ctx.num_stages,
         )
         if bias.numel():
             output_mask = (

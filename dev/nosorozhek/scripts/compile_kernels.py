@@ -6,7 +6,7 @@ import torch
 import triton.language as tl
 
 from dev.nosorozhek.custom.kernels.linear import _packed_matmul
-from dev.nosorozhek.custom.kernels.newton_schulz import _grouped_gemm
+from dev.nosorozhek.custom.kernels.grouped_gemm import _grouped_gemm
 
 
 def main() -> None:

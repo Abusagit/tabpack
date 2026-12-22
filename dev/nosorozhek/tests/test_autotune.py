@@ -1,7 +1,8 @@
 import pytest
 import torch
 
-from dev.nosorozhek.custom.kernels.newton_schulz import NewtonSchulz, _grouped_gemm
+from dev.nosorozhek.custom.kernels.newton_schulz import NewtonSchulz
+from dev.nosorozhek.custom.kernels.grouped_gemm import _grouped_gemm
 from tabpackage import nn
 
 

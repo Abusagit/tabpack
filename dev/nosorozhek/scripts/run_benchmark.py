@@ -15,6 +15,12 @@ from typing import Any
 import pandas as pd
 
 import common.run
+from dev.nosorozhek.custom.compact_backbone import CompactMLPBackbonePack
+from dev.nosorozhek.custom.compact_linear_pack import CompactGroupedLinearPack
+from dev.nosorozhek.custom.compact_cosine_embeddings import CompactCosineEmbeddingsPack
+from dev.nosorozhek.custom.experimental_tabpack import ExperimentalTabPack
+from dev.nosorozhek.custom.triton_cosine_embeddings import TritonCosineEmbeddingsPack
+from dev.nosorozhek.custom.compact_optim import CompactMuonPack
 from dev.nosorozhek.custom.torch_gram_muon import TorchGramMuonAdamWPack
 from dev.nosorozhek.custom.triton_linear_coo import (
     TritonCOOLinearPack,
@@ -24,11 +30,14 @@ from dev.nosorozhek.custom.triton_linear_coo import (
 from dev.nosorozhek.custom.triton_linear_pack import TritonGroupedLinearPack
 from dev.nosorozhek.custom.triton_muon import TritonMuonAdamWPack
 
-CONFIG_PATH = Path('common/configs/california_diverse_768.json')
+CONFIG_PATH = Path('common/configs/california.json')
 # CONFIG_PATH = Path('common/configs/maps_routing.json')
 OUTPUT_DIR: Path
 
 _ORIGINAL_LINEAR = common.run.tabpackage.nn.LinearPack
+_ORIGINAL_BACKBONE = common.run.tabpackage.nn.MLPBackbonePack
+_ORIGINAL_TABPACK = common.run.tabpackage.nn.TabPack
+
 
 class LinearCases(tuple, Enum):
     Original = ('', None)
@@ -45,6 +54,8 @@ class LinearCases(tuple, Enum):
             'num_stages': 2,
         },
     )
+
+    CompactTriton = ('compact-linear', {**Triton[1], 'type': CompactGroupedLinearPack})
 
 
 class MuonCases(tuple, Enum):
@@ -70,8 +81,17 @@ class MuonCases(tuple, Enum):
             'newton_schulz_algorithm': 'gram',
         },
     )
-    GramGraph = ('gram-graph-muon', {'newton_schulz_algorithm': 'gram', 'gram_cuda_graph': True})
+    GramGraph = (
+        'gram-graph-muon',
+        {'newton_schulz_algorithm': 'gram', 'gram_cuda_graph': True},
+    )
     TorchGram = ('torch-gram-muon', {'type': TorchGramMuonAdamWPack})
+    CompactTriton = ('compact-muon', {**Triton[1], 'type': CompactMuonPack})
+    CompactGram = ('compact-gram-muon', {**Gram[1], 'type': CompactMuonPack})
+    CompactGramGraph = (
+        'compact-gram-graph-muon',
+        {**GramGraph[1], 'type': CompactMuonPack},
+    )
 
 
 class SkipUpdates(Enum):
@@ -83,24 +103,48 @@ class SkipUpdates(Enum):
 
 
 class CosineCases(tuple, Enum):
-    Original = ('', False)
-    Compact = ('compact-embeddings', True)
+    Original = ('', None)
+    Triton = ('compact-embeddings', TritonCosineEmbeddingsPack)
+    CompactTriton = ('compact-embeddings', CompactCosineEmbeddingsPack)
 
 
 REPEATS = 40
 COMPILE_MODEL = True
 CASE_CONFIGS = [
-    (LinearCases.Original, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
-    # (LinearCases.COO, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
-    # (LinearCases.COOZ, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
-    # (LinearCases.COOHilbert, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
-    # (LinearCases.Triton, MuonCases.Original, SkipUpdates.NoSkip, CosineCases.Original),
-    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip, CosineCases.Original),
-    # (LinearCases.Triton, MuonCases.TorchGram, SkipUpdates.NoSkip, CosineCases.Original),
+    (
+        LinearCases.Original,
+        MuonCases.Original,
+        SkipUpdates.NoSkip,
+        CosineCases.Original,
+    ),
     (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip, CosineCases.Original),
-    (LinearCases.Triton, MuonCases.GramGraph, SkipUpdates.NoSkip, CosineCases.Original),
-    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip, CosineCases.Compact),
-    (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip, CosineCases.Compact),
+    (
+        LinearCases.CompactTriton,
+        MuonCases.CompactGram,
+        SkipUpdates.NoSkip,
+        CosineCases.Original,
+    ),
+    (LinearCases.Triton, MuonCases.GramGraph, SkipUpdates.NoSkip, CosineCases.Triton),
+    (
+        LinearCases.CompactTriton,
+        MuonCases.CompactGramGraph,
+        SkipUpdates.NoSkip,
+        CosineCases.CompactTriton,
+    ),
+    (LinearCases.Triton, MuonCases.Triton, SkipUpdates.NoSkip, CosineCases.Triton),
+    (
+        LinearCases.CompactTriton,
+        MuonCases.CompactTriton,
+        SkipUpdates.NoSkip,
+        CosineCases.CompactTriton,
+    ),
+    (LinearCases.Triton, MuonCases.Gram, SkipUpdates.NoSkip, CosineCases.Triton),
+    (
+        LinearCases.CompactTriton,
+        MuonCases.CompactGram,
+        SkipUpdates.NoSkip,
+        CosineCases.CompactTriton,
+    ),
 ]
 
 
@@ -108,21 +152,59 @@ def _install_case(
     linear: dict[str, Any] | None,
     muon: dict[str, Any] | None,
     skip_zero_updates: SkipUpdates,
-    compact_embeddings: bool = False,
+    cosine_type: type | None = None,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    def variant(kwargs: dict[str, Any]) -> dict[str, Any]:
-        from dev.nosorozhek.custom.triton_cosine_embeddings import (
-            install_model_replacements,
+    linear_type = (
+        _ORIGINAL_LINEAR
+        if linear is None
+        else linear.get('type', TritonGroupedLinearPack)
+    )
+    muon_type = None if muon is None else muon.get('type', TritonMuonAdamWPack)
+    if (linear_type is CompactGroupedLinearPack) != (muon_type is CompactMuonPack):
+        raise ValueError('Compact linear and compact Muon must be selected together')
+
+    if (
+        cosine_type is CompactCosineEmbeddingsPack
+        and linear_type is not CompactGroupedLinearPack
+    ):
+        raise ValueError(
+            'Compact cosine embeddings require compact linear and compact Muon'
         )
 
-        common.run.tabpackage.nn.LinearPack = _ORIGINAL_LINEAR
+    def variant(kwargs: dict[str, Any]) -> dict[str, Any]:
+        nn = common.run.tabpackage.nn
+        nn.LinearPack = linear_type
+        nn.MLPBackbonePack = (
+            CompactMLPBackbonePack
+            if linear_type is CompactGroupedLinearPack
+            else _ORIGINAL_BACKBONE
+        )
+        nn.TabPack = (
+            _ORIGINAL_TABPACK
+            if linear is None and muon is None and cosine_type is None
+            else ExperimentalTabPack
+        )
         if linear is not None:
-            linear_options = dict(linear)
-            linear_type = linear_options.pop('type', TritonGroupedLinearPack)
-            for key, value in linear_options.items():
-                setattr(linear_type, key, value)
-            common.run.tabpackage.nn.LinearPack = linear_type
-        install_model_replacements(compact_embeddings=compact_embeddings)
+            for key, value in linear.items():
+                if key != 'type':
+                    setattr(linear_type, key, value)
+        if cosine_type is not None:
+            model = kwargs['model']
+            embeddings = model.get('numerical_embeddings')
+            if embeddings is not None:
+                if embeddings.get('type') not in (
+                    nn.CosineEmbeddingsPack,
+                    TritonCosineEmbeddingsPack,
+                    CompactCosineEmbeddingsPack,
+                ):
+                    raise ValueError('Compact embeddings require CosineEmbeddingsPack')
+                kwargs = {
+                    **kwargs,
+                    'model': {
+                        **model,
+                        'numerical_embeddings': {**embeddings, 'type': cosine_type},
+                    },
+                }
 
         optimizer = {
             **kwargs['optimizer'],
@@ -130,11 +212,13 @@ def _install_case(
         }
         if muon is not None:
             muon_options = dict(muon)
-            optimizer['type'] = muon_options.pop('type', TritonMuonAdamWPack)
+            muon_options.pop('type', None)
+            optimizer['type'] = muon_type
             for key in ('block_m', 'block_n', 'block_k', 'num_warps', 'num_stages'):
                 if key in muon_options:
-                    setattr(optimizer['type'], key, muon_options.pop(key))
+                    setattr(muon_type, key, muon_options.pop(key))
             optimizer.update(muon_options)
+
         return {**kwargs, 'optimizer': optimizer}
 
     return variant
@@ -157,10 +241,11 @@ BENCHMARKS = [
                 ),
             )
         ),
-        _install_case(linear, muon, skip_zero_updates, compact_embeddings),
+        _install_case(linear, muon, skip_zero_updates, cosine_type),
     )
     for (linear_name, linear), (muon_name, muon), skip_zero_updates, (
-        cosine_name, compact_embeddings
+        cosine_name,
+        cosine_type,
     ) in CASE_CONFIGS
 ]
 

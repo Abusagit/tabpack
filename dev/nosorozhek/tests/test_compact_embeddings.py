@@ -5,12 +5,9 @@ import contextlib
 import pytest
 import torch
 
-from dev.nosorozhek.custom.triton_cosine_embeddings import (
-    CompactTabPack,
-    PrefixTabPack,
-    TritonCosineEmbeddingsPack,
-    install_model_replacements,
-)
+from dev.nosorozhek.custom.compact_cosine_embeddings import CompactCosineEmbeddingsPack
+from dev.nosorozhek.custom.experimental_tabpack import ExperimentalTabPack
+from dev.nosorozhek.custom.triton_cosine_embeddings import TritonCosineEmbeddingsPack
 from dev.nosorozhek.custom.triton_linear_coo import TritonCOOLinearPack
 from dev.nosorozhek.custom.triton_linear_pack import TritonGroupedLinearPack
 from dev.nosorozhek.custom.triton_muon import TritonMuonAdamWPack
@@ -141,9 +138,7 @@ def test_embedding_multitile_gradients(device):
 
 
 def test_embedding_forward_grid_boundary(device):
-    module = TritonCosineEmbeddingsPack(
-        256, 64, init_scale=1.0, pack_size=1
-    ).to(device)
+    module = TritonCosineEmbeddingsPack(256, 64, init_scale=1.0, pack_size=1).to(device)
     randomize(module)
     x = torch.randn(1, 1024, 256, device=device)
     with torch.no_grad():
@@ -204,9 +199,7 @@ def test_embedding_indexed(device):
 
 
 def test_embedding_preserves_feature_axis():
-    module = TritonCosineEmbeddingsPack(
-        2, [2, 4], init_scale=1.0, pack_size=2
-    )
+    module = TritonCosineEmbeddingsPack(2, [2, 4], init_scale=1.0, pack_size=2)
     randomize(module)
     x = torch.randn(2, 7, 2)
     actual = module(x)
@@ -216,9 +209,9 @@ def test_embedding_preserves_feature_axis():
 
 
 def test_embedding_backward_without_input_gradient(device):
-    module = TritonCosineEmbeddingsPack(
-        2, [2, 5], init_scale=1.0, pack_size=2
-    ).to(device)
+    module = TritonCosineEmbeddingsPack(2, [2, 5], init_scale=1.0, pack_size=2).to(
+        device
+    )
     randomize(module)
     x = torch.randn(2, 41, 2, device=device)
     expected = reference_compact(module, x)
@@ -252,11 +245,19 @@ def make_models(
         'activation': {'type': activation},
         'forward_impl': 'indexed',
     }
-    original = PrefixTabPack(**kwargs).to(device)
+    original = ExperimentalTabPack(**kwargs).to(device)
     randomize(original.num_module)
     with monkeypatch.context() as patch:
         patch.setattr(nn, 'LinearPack', linear_type)
-        custom = CompactTabPack(**kwargs).to(device)
+        custom = ExperimentalTabPack(
+            **{
+                **kwargs,
+                'numerical_embeddings': {
+                    **kwargs['numerical_embeddings'],
+                    'type': TritonCosineEmbeddingsPack,
+                },
+            }
+        ).to(device)
     custom.load_state_dict(original.state_dict(), embedding_layout='stock')
     permutations = []
     for size in [2, 4]:
@@ -367,15 +368,7 @@ def test_model_parity(monkeypatch, linear_type, amp_dtype):
     assert not original.backbone.blocks[0].linear.enable_dense_input_optimization
 
 
-def test_prefix_metadata_and_install(monkeypatch):
-    monkeypatch.setattr(nn, 'TabPack', nn.TabPack)
-    for enabled, expected in [
-        (True, CompactTabPack),
-        (False, PrefixTabPack),
-        (True, CompactTabPack),
-    ]:
-        install_model_replacements(enabled)
-        assert nn.TabPack is expected
+def test_prefix_metadata(monkeypatch):
     for activation in [torch.nn.ReLU, torch.nn.Sigmoid]:
         _, custom, _ = make_models('cpu', monkeypatch, activation=activation)
         assert custom.backbone.blocks[1].linear.enable_dense_input_optimization == (
@@ -621,3 +614,203 @@ def test_embedding_module_hook(device, monkeypatch):
     )
     handle.remove()
     assert calls == [True]
+
+
+@pytest.mark.parametrize(
+    'sizes,dtype',
+    [
+        ([1, 3, 5], torch.float32),
+        ([1, 33, 64], torch.bfloat16),
+        ([1, 1, 1], torch.float16),
+    ],
+)
+def test_physically_compact_embedding_gradients(device, sizes, dtype):
+    import copy
+    from dev.nosorozhek.custom.compact_parameters import parameter_layout
+    from dev.nosorozhek.custom.kernels.compact_layout import pack_from_dense
+
+    kwargs = dict(
+        n_features=3,
+        d_embedding=sizes,
+        max_d_embedding=max(sizes),
+        init_scale=1.0,
+        pack_size=3,
+    )
+    ref = nn.CosineEmbeddingsPack(**kwargs).to(device)
+    randomize(ref)
+    custom = CompactCosineEmbeddingsPack(**kwargs).to(device)
+    custom.load_state_dict(ref.state_dict())
+    custom.compact_parameters()
+    custom = copy.deepcopy(custom)
+    parameters = dict(custom.named_parameters())
+    assert all(type(p) is nn.ParameterPack for p in parameters.values())
+    assert custom.weight.numel() == 3 * sum(size - 1 for size in sizes)
+    source = torch.randn(1, 3, 65, device=device, dtype=dtype).mT
+    for idx in (None, torch.tensor([2, 0, 2], device=device)):
+        source1, source2 = (source.detach().clone().requires_grad_() for _ in range(2))
+        cat1, cat2 = (
+            torch.randn(3, 65, 5, device=device).requires_grad_() for _ in range(2)
+        )
+        cat2.data.copy_(cat1)
+        ref.zero_grad()
+        custom.zero_grad()
+        expected = reference_compact(ref, source1.expand(3, -1, -1), cat1, idx)
+        activation = custom.forward_compact(
+            source2.expand(3, -1, -1), cat2, idx, packed=True
+        )
+        actual = activation.dense()
+        torch.testing.assert_close(actual, expected, rtol=3e-4, atol=3e-5)
+        grad = torch.randn_like(actual)
+        expected.backward(grad)
+        if idx is None:
+            packed_grad = pack_from_dense(grad, activation.layout)
+            strided_grad = torch.stack((packed_grad, packed_grad), dim=1)[:, 0]
+            activation.data.backward(strided_grad)
+        else:
+            actual.backward(grad)
+        for value, reference in ((source2.grad, source1.grad), (cat2.grad, cat1.grad)):
+            tol = 0.02 if value.dtype != torch.float32 else 3e-4
+            torch.testing.assert_close(value, reference, rtol=tol, atol=tol)
+        for name, p in parameters.items():
+            layout = parameter_layout(p)
+            q = dict(ref.named_parameters())[name]
+            for i, (r, c) in enumerate(layout.shapes):
+                torch.testing.assert_close(
+                    layout.matrix(p.grad, i), q.grad[i, :r, :c], rtol=1e-3, atol=1e-3
+                )
+
+
+def test_compact_embedding_model_lifecycle(device, monkeypatch):
+    from dev.nosorozhek.custom.compact_backbone import CompactMLPBackbonePack
+    from dev.nosorozhek.custom.compact_linear_pack import CompactGroupedLinearPack
+    from dev.nosorozhek.custom.compact_optim import CompactMuonPack
+    from dev.nosorozhek.custom.compact_parameters import parameter_layout
+
+    kwargs = dict(
+        n_numerical_features=3,
+        categorical_cardinalities=[2],
+        d_out=2,
+        n_blocks=[1, 2, 2],
+        d_block=[16, 32, 24],
+        dropout=0.0,
+        pack_size=3,
+        numerical_embeddings={
+            'type': nn.CosineEmbeddingsPack,
+            'd_embedding': [1, 5, 7],
+            'init_scale': 1.0,
+        },
+        activation={'type': torch.nn.ReLU},
+        forward_impl='indexed',
+    )
+    ref = ExperimentalTabPack(**kwargs).to(device)
+    randomize(ref.num_module)
+    stock_state = ref.state_dict()
+    monkeypatch.setattr(nn, 'LinearPack', CompactGroupedLinearPack)
+    monkeypatch.setattr(nn, 'MLPBackbonePack', CompactMLPBackbonePack)
+    model = ExperimentalTabPack(
+        **{
+            **kwargs,
+            'numerical_embeddings': {
+                **kwargs['numerical_embeddings'],
+                'type': CompactCosineEmbeddingsPack,
+            },
+        }
+    ).to(device)
+    model.load_state_dict(stock_state, embedding_layout='stock')
+    x = torch.randn(3, 9, 3, device=device)
+    cat = torch.zeros(3, 9, 1, device=device, dtype=torch.long)
+    torch.testing.assert_close(model(x, cat), ref(x, cat), rtol=2e-4, atol=2e-5)
+
+    muon_groups = [
+        CompactMuonPack.make_muon_parameter_group(block.linear)
+        for block in model.backbone.blocks
+    ]
+    muon_weights = {group['params'][0] for group in muon_groups}
+    other = [p for p in model.parameters() if p not in muon_weights]
+    opt = CompactMuonPack(
+        [*muon_groups, {'params': other}],
+        pack_size=3,
+        adamw_lr=[0.001] * 3,
+        muon_lr=0.01,
+        weight_decay=0.0,
+        support_replacement=True,
+        allow_inplace_grad_mutation=True,
+    )
+    model(x, cat).sum().backward()
+    opt.step()
+    opt.zero_grad()
+    old = model.num_module.weight
+    layout = parameter_layout(old)
+    survivor = layout.matrix(opt.state[old]['exp_avg'], 2).clone()
+    idx = torch.tensor([0], device=device)
+    model.replace(pack_idx=idx, numerical_embeddings={'d_embedding': [3]}, d_block=[20])
+    opt.replace(pack_idx=idx, module=model)
+    p = model.num_module.weight
+    assert p is not old
+    layout = parameter_layout(p)
+    torch.testing.assert_close(layout.matrix(opt.state[p]['exp_avg'], 2), survivor)
+    assert not layout.matrix(opt.state[p]['exp_avg'], 0).count_nonzero()
+    mapping = model.remove(pack_idx=idx)
+    optim.optimizer_pack_remove(opt, pack_idx=idx, old_to_new_parameters=mapping)
+    p = model.num_module.weight
+    torch.testing.assert_close(
+        parameter_layout(p).matrix(opt.state[p]['exp_avg'], 1), survivor
+    )
+    model(x[1:], cat[1:]).sum().backward()
+    opt.step()
+    model.eval()
+    with torch.no_grad():
+        expected = model(x[1], cat[1], pack_idx=idx)
+        with model.temporarily_select(pack_idx=idx):
+            torch.testing.assert_close(
+                model(x[1], cat[1]), expected, rtol=2e-4, atol=2e-5
+            )
+
+
+@pytest.mark.parametrize('kind', ['linear', 'linear-no-bias', 'cosine'])
+def test_compact_checkpoint_partial_load(kind):
+    from dev.nosorozhek.custom.compact_linear_pack import CompactGroupedLinearPack
+
+    if kind == 'cosine':
+
+        def make(sizes):
+            return CompactCosineEmbeddingsPack(
+                3,
+                sizes,
+                max_d_embedding=8,
+                init_scale=[0.5, 1.0, 2.0],
+                pack_size=3,
+            )
+    else:
+
+        def make(sizes):
+            layer = CompactGroupedLinearPack(
+                sizes,
+                sizes,
+                bias=kind == 'linear',
+                max_in_features=8,
+                max_out_features=8,
+                pack_size=3,
+            )
+            layer.enable_dense_input_optimization = True
+            return layer
+
+    source, target = make([1, 3, 7]), make([2, 4, 6])
+    source.compact_parameters()
+    target.compact_parameters()
+    saved = source.state_dict()
+    unchanged = target.state_dict()
+    idx = torch.tensor([2, 0])
+    source_idx = torch.tensor([0, 1])
+    target.load_state_dict_at(saved, pack_idx=idx, state_dict_idx=source_idx)
+    for name, actual in target.state_dict().items():
+        torch.testing.assert_close(actual[idx], saved[name][source_idx])
+        torch.testing.assert_close(actual[1], unchanged[name][1])
+
+    # A full load must restore the original member ordering and matrix sizes.
+    target.load_state_dict(saved)
+    for name, actual in target.state_dict().items():
+        torch.testing.assert_close(actual, saved[name])
+    old_weight = target.weight
+    target.load_state_dict(saved)
+    assert target.weight is old_weight

@@ -18,9 +18,7 @@ class GramNewtonSchulz(NewtonSchulz):
 
     @torch._dynamo.disable
     def __call__(self, update: Tensor, steps: int) -> Tensor:
-        regular_flops, gram_flops = estimate_newton_schulz_flops(
-            self.gemm_flops, steps
-        )
+        regular_flops, gram_flops = estimate_newton_schulz_flops(self.gemm_flops, steps)
         if update.ndim != 3:
             raise ValueError('Gram Newton-Schulz expects a batch of matrices')
         if gram_flops >= regular_flops:
@@ -80,22 +78,28 @@ class ReplayGram(GramNewtonSchulz):
         with torch.cuda.device(update.device):
             if steps == 0 or torch.cuda.is_current_stream_capturing():
                 return super().__call__(update, steps)
-            current = torch.cuda.current_stream()
-            key = (update.dtype, steps, current.cuda_stream)
-            if self._capture is None or self._capture[0] != key:
-                self._capture = None
-                buf = update.contiguous().clone()
-                stream = torch.cuda.Stream()
-                stream.wait_stream(current)
-                with torch.cuda.stream(stream):
-                    super().__call__(buf, steps)  # Compile before capture.
-                current.wait_stream(stream)
-                graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(graph, stream=stream):
-                    output = super().__call__(buf, steps)
-                self._capture = (key, graph, buf, output)
-            else:
-                self._capture[2].copy_(update)
-            _, graph, _, output = self._capture
-            graph.replay()
+            self._capture, output = replay_gram(
+                self._capture, update, steps, super().__call__
+            )
             return output
+
+
+def replay_gram(capture, update, steps, compute):
+    current = torch.cuda.current_stream()
+    key = (update.dtype, steps, current.cuda_stream)
+    if capture is None or capture[0] != key:
+        buf = update.contiguous().clone()
+        stream = torch.cuda.Stream()
+        stream.wait_stream(current)
+        with torch.cuda.stream(stream):
+            compute(buf, steps)
+        current.wait_stream(stream)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, stream=stream):
+            output = compute(buf, steps)
+        capture = (key, graph, buf, output)
+    else:
+        capture[2].copy_(update)
+    _, graph, _, output = capture
+    graph.replay()
+    return capture, output

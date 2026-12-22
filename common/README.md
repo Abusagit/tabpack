@@ -10,7 +10,8 @@ common/
   run.py           CLI: train or infer, with optional profiling. Defines VARIANTS (where kernels plug in)
   profiling.py     Instrumenter: timing | torch | nvtx | memory
   data.py          datasets: synthetic, california-sklearn, TabReD (maps-routing, homecredit-default, ...)
-  configs/*.json   experiment configs
+  configs/*.json   base workloads
+  configs/selected/*.json   compiled configurations used in the H100 comparison
   tests/           tests (run them in Docker or in the local env)
   docs/heterogeneity-overhead.md   where heterogeneity costs time (forward, backward, optimizer)
 ```
@@ -506,6 +507,41 @@ Other supported keys:
   `dev/nosorozhek/scripts/prepare_tabred.py`). If the file doesn't exist, `dataset` is
   used.
 
+### Run a compiled workload
+
+The [selected configs](configs/selected/) use the same data, model draws and
+batch sizes as the [base workloads](configs/). From the repository root on
+one idle CUDA device, compare the compiled baseline with grouped training.
+These two commands use synthetic data and measure the last 10 of 20 steps.
+
+```bash
+export PYTHONPATH=src:.
+python -m common.run common/configs/synthetic_hetero_1024.json --variant compiled \
+    --profile timing --num-steps 20 --wait 7 --warmup 3 --steps 10 --out .cache/native
+python -m common.run common/configs/selected/synthetic_hetero_1024.json \
+    --profile timing --num-steps 20 --wait 7 --warmup 3 --steps 10 --out .cache/grouped
+```
+
+For a full run, replace the timing and step flags with `--profile none`.
+Use `--variant compiled` only with the base files. The selected files set
+their compile flags and kernels explicitly.
+
+| Workload | Fastest warmed step measured on H100 | Config to use |
+|---|---|---|
+| California | Compiled native | [California](configs/selected/california.json) |
+| California 1024 | Tuned grouped | [California 1024](configs/selected/california_1024.json) |
+| HomeCredit, both widths | Tuned grouped | [HomeCredit](configs/selected/homecredit.json), [HomeCredit 1024](configs/selected/homecredit_1024.json) |
+| Maps | Torch Gram | [Maps](configs/selected/maps_routing.json) |
+| Maps 1024 | Tuned grouped with direct input | [Maps 1024](configs/selected/maps_routing_1024.json) |
+| Heterogeneous synthetic 1024 | Tuned grouped with direct input | [Synthetic 1024](configs/selected/synthetic_hetero_1024.json) |
+| Small synthetic | Compiled native | [Base config](configs/synthetic_small.json) with `--variant compiled` |
+
+The files preserve the original comparison candidates. On small synthetic,
+[Triton replay](configs/selected/synthetic_small.json) had the shortest
+three-epoch run. In the updated step comparison, native took 5.06 ms and
+replay took 5.13 ms. The [full training comparison](../dev/fvelikon/ensemble-overhead.md#full-training)
+also enabled `compile_gather` on both sides and `dynamic_pack` on real datasets.
+
 ### Selecting training kernels
 
 Omit `kernels` to preserve the workload's existing behavior. To change it, add
@@ -517,14 +553,25 @@ or pass the same dictionary as `tabpackage.train(..., kernels=...)`.
 | Padded native baseline | `{}` |
 | Compile just the per-member batch gather | `{"compile_gather":true}` |
 | Compile for shrinking packs | `{"compile_gather":true,"dynamic_pack":true}` |
+| Torch Gram with compiled gathering on Maps | `{"muon":"torch","newton_schulz":"auto_gram","compile_gather":true}` |
 | Triton linear with standard Newton–Schulz replay | `{"linear":"triton","muon":"triton","ns_cuda_graph":true}` |
+| Replay only the Gram algorithm | `{"muon":"triton","newton_schulz":"auto_gram","gram_cuda_graph":true}` |
 | Change only the first projection | `{"first_linear":"coo_z"}` |
 | Grouped cuBLAS with Lt requested | `{"muon":"cublas","cublas_bx":"lt"}` |
 | Group hidden layers and use Triton on the first | `{"layout":"active_hidden","first":{"linear":"triton"},"square_epilogue":"relu_dropout"}` |
 | Group the whole backbone with Gram and split-K | `{"layout":"active_grouped_first","newton_schulz_algorithm":"gram","gram_split_k":4,"first_optimizer_tile":64,"rectangular_epilogue":"relu","square_epilogue":"relu_dropout"}` |
 | Tune grouped backbone GEMMs | `{"layout":"active_grouped_first","backbone_autotune":true,"rectangular_epilogue":"relu_dropout","square_epilogue":"relu_dropout"}` |
 
-For cuBLAS remove any conflicting `"use_cublas_muon": false` from the workload.
+Set `compile_model` at the top level to compile the forward. Set
+`compile_optimizer_muon_newton_schulz` to true for native or Torch Muon
+and false for Triton, cuBLAS or `active_grouped_first`. For cuBLAS remove
+any conflicting `"use_cublas_muon": false` from the workload.
+For padded layouts, `linear` sets all projections. Override `first_linear`,
+`hidden_linear` or `output_linear` with `native`, `triton`, `coo_row`, `coo_z`
+or `coo_hilbert`. For `active_hidden`, put the padded first-layer options
+under `kernels.first`. For `active_grouped_first`, use `direct_input` only
+without numerical embeddings. Choose one Triton replay flag at a time.
+
 Use the default CLI variant with explicit kernels. Active layouts require a full
 initial pack, BF16, explicit per-member hyperparameters and CUDA. Native layer
 timers cannot measure the active backbone. See [Running comparisons](#running-comparisons)

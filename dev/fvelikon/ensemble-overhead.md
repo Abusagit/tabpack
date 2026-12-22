@@ -301,10 +301,11 @@ From an environment with PyTorch, Triton and the datasets, set
 `PYTHONPATH=src:.` and select a single authorized idle GPU by UUID. Use a
 fresh results directory for a new revision. Repeat the trace for
 `native-padded-indexed-skip0` and `tuned-direct`.
-Use `--selected dev/fvelikon/selected` in the validation commands to
-replay the [original finalists](selected/) regardless of new timing
-rankings. Those JSON files describe the short screen. The validation
-commands add the same gather and dynamic shape policy to each paired run.
+The validation commands use the [original finalists](../../common/configs/selected/)
+from the short comparison. They apply the same gather and dynamic shape
+policy to each paired run. To validate a fresh selection, replace
+`--selected common/configs/selected` with `--selected .cache/selected` after
+all cases have completed.
 
 ```bash
 case_name=tuned-direct
@@ -319,15 +320,15 @@ python dev/fvelikon/maps_comparison.py --mode timing --compare-gather --rounds 3
 python -m common.sweep --compare --out .cache/compare
 python -m common.sweep_status .cache/compare --csv .cache/compare.csv --select .cache/selected
 python dev/fvelikon/validate_integration.py --compile-gather --out .cache/validation \
-  --shrinking --selected .cache/selected
+  --shrinking --selected common/configs/selected
 python dev/fvelikon/validate_integration.py --compile-gather --out .cache/validation \
-  --selected .cache/selected --workload synthetic_small --workload synthetic_hetero_1024
+  --selected common/configs/selected --workload synthetic_small --workload synthetic_hetero_1024
 python dev/fvelikon/validate_integration.py --compile-gather --dynamic-pack \
-  --out .cache/validation --selected .cache/selected \
+  --out .cache/validation --selected common/configs/selected \
   --workload california --workload california_1024 --workload maps_routing \
   --workload maps_routing_1024
 python dev/fvelikon/validate_integration.py --compile-gather --dynamic-pack \
-  --recompile-limit 32 --out .cache/validation --selected .cache/selected \
+  --recompile-limit 32 --out .cache/validation --selected common/configs/selected \
   --workload homecredit --workload homecredit_1024
 python dev/fvelikon/summarize_validation.py .cache/validation --csv .cache/validation.csv
 ```

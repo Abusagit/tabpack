@@ -454,19 +454,12 @@ docker/run.sh --root ncu --profile-from-start off --set full \
 
 ## 3. Configs
 
-A config is a JSON file with these fields:
-- `dataset` and `seed`;
-- `n_models`, plus the per-model search space: `widths`, `depth_min`/`depth_max`,
-  `dropout_max`, log-uniform ranges for `adamw_lr`, `muon_lr` and `weight_decay`, and
-  optionally `embedding_dims` + `init_scale`, which turn on cosine numerical embeddings;
-- `batch_size`, `max_epochs` (`null` means run until the ensemble finalises),
-  `model_patience`, `ensemble_patience`, `max_ensemble_size`;
-- `inference_batch_size` and `profile_epoch`;
-- optional: `forward_impl` (`indexed` by default, or `dense`), `muon_skip_zero_updates`
-  (Ivan's flag), `autocast` (`"bfloat16"` or `null`), `data_root`, `cache_preprocessed`
-  (default `true`).
-
-Copy an existing config and change it; don't add command-line flags.
+See the **[configuration reference](configs/README.md)** for every field's
+accepted values, numeric range, default and effect. It covers
+[data and sampling](configs/README.md#data-and-reproducibility),
+[training limits](configs/README.md#training-and-profiling),
+[compilation](configs/README.md#execution-and-compilation) and
+[kernel options by layout](configs/README.md#kernel-layout).
 
 The shared benchmark suite has two configs per real dataset. Pass either JSON file
 from `common/configs/` to `python -m common.run`.
@@ -497,15 +490,6 @@ All California configs use `california-sklearn`: California Housing (20640 rows,
 features) from scikit-learn, downloaded automatically, with PR #2's seeded random
 64/16/20 train/val/test split. (`dev/pepilica` used the tabpack-data archive's fixed
 split instead: same data, different rows per split.)
-
-Other supported keys:
-- `autocast_dtype`: same as `autocast` (used by the PR #1 configs);
-- `compile_model`, `compile_model_numerical_embeddings`, `compile_model_first_block`,
-  `compile_optimizer_muon_newton_schulz` (the `*_compile` configs set `compile_model`);
-- `data` + `task_type`: read one `.npz` with `<split>.x_num`, `<split>.x_cat`,
-  `<split>.y` arrays instead of `dataset` (e.g. from
-  `dev/nosorozhek/scripts/prepare_tabred.py`). If the file doesn't exist, `dataset` is
-  used.
 
 ### Run a compiled workload
 
@@ -544,6 +528,8 @@ also enabled `compile_gather` on both sides and `dynamic_pack` on real datasets.
 
 ### Selecting training kernels
 
+Check the [kernel fields and defaults](configs/README.md#kernel-layout)
+and [compatibility rules](configs/README.md#compatibility-rules) when combining switches.
 Omit `kernels` to preserve the workload's existing behavior. To change it, add
 one of the following objects under the `kernels` key of a workload JSON file,
 or pass the same dictionary as `tabpackage.train(..., kernels=...)`.

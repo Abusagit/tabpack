@@ -1069,7 +1069,9 @@ class MLPBackbonePack(ModulePack):
             self.dropout.replace(pack_idx=pack_idx, p=dropout)
 
         def forward(self, x: Tensor, pack_idx: Tensor | None = None) -> Tensor:
-            x = self.linear(x, pack_idx)
+            return self._finish(self.linear(x, pack_idx), pack_idx)
+
+        def _finish(self, x: Tensor, pack_idx: Tensor | None) -> Tensor:
             x = (
                 self.activation(x, pack_idx)
                 if isinstance(self.activation, ModulePack)
@@ -1372,7 +1374,9 @@ class MLPBackbonePack(ModulePack):
             )
         return self._active_local_pack_idx_cache.value
 
-    def _forward_indexed(self, x: Tensor, pack_idx: Tensor | None = None) -> Tensor:
+    def _forward_indexed(
+        self, x: Tensor, pack_idx: Tensor | None = None, *, first_done: bool = False
+    ) -> Tensor:
         if pack_idx is not None:
             check_pack_idx(pack_idx, self.pack_size)
 
@@ -1390,9 +1394,11 @@ class MLPBackbonePack(ModulePack):
             active_local_pack_idx_by_block and active_local_pack_idx_by_block[0] is None
         )
 
-        for block, active_local_pack_idx in zip(
-            self.blocks, active_local_pack_idx_by_block, strict=True
+        for i, (block, active_local_pack_idx) in enumerate(
+            zip(self.blocks, active_local_pack_idx_by_block, strict=True)
         ):
+            if first_done and i == 0:
+                continue
             if active_local_pack_idx is None:
                 # All the pack members continue the forward pass.
                 x = block(x, pack_idx)
@@ -1899,6 +1905,8 @@ class TabPack(ModulePack):
             entries are its keyword arguments, including `d_embedding`. The feature
             count and pack size are supplied automatically. `None` means passing the raw
             numerical features directly to the MLP backbones.
+        fuse_cosine_linear: use the experimental Triton first projection for supported
+            CUDA BF16 training batches with cosine embeddings and indexed blocks.
         **backbone_kwargs: optional arguments for `MLPBackbonePack`.
     """  # noqa: E501
 
@@ -1913,6 +1921,7 @@ class TabPack(ModulePack):
         dropout: float | list[float],
         pack_size: int,
         numerical_embeddings: KWArgs | None = None,
+        fuse_cosine_linear: bool = False,
         **backbone_kwargs,
     ) -> None:
         super().__init__(pack_size=pack_size)
@@ -1975,6 +1984,7 @@ class TabPack(ModulePack):
             pack_size=pack_size,
         )
 
+        self._fuse_cosine_linear = fuse_cosine_linear
         self._n_numerical_features = n_numerical_features
         self._categorical_cardinalities = categorical_cardinalities
 
@@ -2035,6 +2045,40 @@ class TabPack(ModulePack):
             raise ValueError('Provide at least one of `x_num` and `x_cat`')
         if pack_idx is not None:
             check_pack_idx(pack_idx, self.pack_size)
+
+        if (
+            getattr(self, '_fuse_cosine_linear', False)
+            and self.training
+            and torch.is_grad_enabled()
+            and pack_idx is None
+            and isinstance(self.num_module, CosineEmbeddingsPack)
+            and self.backbone.forward_impl is MLPBackbonePack.ForwardImpl.INDEXED
+            and x_num is not None
+            and x_num.is_cuda
+            and x_num.dtype == torch.float32
+            and x_num.ndim == 3
+            and x_num.shape[0] == self.pack_size
+            and x_num.shape[1] > 0
+            and x_num.shape[2] == self._n_numerical_features
+            and (self.cat_module is None) == (x_cat is None)
+            and torch.is_autocast_enabled('cuda')
+            and torch.get_autocast_dtype('cuda') == torch.bfloat16
+            and not torch.compiler.is_compiling()
+        ):
+            from ._fused_cosine import project
+
+            block = self.backbone.blocks[0]
+            cat = (
+                self.pack_view(self.cat_module(x_cat).float(), None)
+                if self.cat_module is not None
+                else x_num.new_empty((*x_num.shape[:2], 0))
+            )
+            projected = project(x_num, cat, self.num_module, block.linear)
+            if projected is not None:
+                x = block._finish(projected, None)
+                return self.output(
+                    self.backbone._forward_indexed(x, first_done=True), None
+                )
 
         x_list: list[Tensor] = []
 

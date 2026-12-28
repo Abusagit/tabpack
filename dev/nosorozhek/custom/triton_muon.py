@@ -92,7 +92,13 @@ class TritonMuonAdamWPack(optim.MuonAdamWPack):
             for t in (module.in_features, module.out_features)
             if t is not None
         )
-        key = (weight.device, weight.shape, features, options)
+        key = (
+            weight.device,
+            weight.shape,
+            features,
+            options,
+            getattr(module, 'enable_dense_input_optimization', False),
+        )
         cached = self._plans.get(module)
         if cached is None or cached[0] != key:
             cached = key, self._plan_type(module, weight.device, options)

@@ -11,7 +11,7 @@ import triton.language as tl
 from torch import Tensor
 from torch.autograd import Function
 
-from .utils import resolve_matmul_dtypes
+from .utils import GEMM_CONFIGS, resolve_matmul_dtypes
 
 
 def _morton(row: int, col: int) -> int:
@@ -70,6 +70,13 @@ def _tile_coordinates(
     )
 
 
+@triton.autotune(
+    configs=GEMM_CONFIGS,
+    key=[
+        'padded_m', 'padded_n', 'padded_k', 'BLOCK_M', 'BLOCK_N',
+        'TRANSPOSE_LHS', 'TRANSPOSE_RHS', 'HAS_BIAS', 'INPUT_PRECISION',
+    ],
+)
 @triton.jit
 def _coo_matmul(
     lhs_ptr,
@@ -169,7 +176,7 @@ def _launch(
         row_tiles,
         column_tiles,
     ) = spec
-    block_m, block_n, block_k, num_warps, num_stages = options
+    block_m, block_n, *_ = options
     padded_m, padded_n = output.shape[-2:]
     padded_k = lhs.shape[-1] if not transpose_lhs else lhs.shape[-2]
     _coo_matmul[(len(matrix_ids),)](
@@ -187,15 +194,12 @@ def _launch(
         padded_k,
         BLOCK_M=block_m,
         BLOCK_N=block_n,
-        BLOCK_K=block_k,
         TRANSPOSE_LHS=transpose_lhs,
         TRANSPOSE_RHS=transpose_rhs,
         bias_ptr=bias,
         HAS_BIAS=bias.numel() > 0,
         ACC_DTYPE=tl.float32,
         INPUT_PRECISION=input_precision,
-        num_warps=num_warps,
-        num_stages=num_stages,
     )
 
 

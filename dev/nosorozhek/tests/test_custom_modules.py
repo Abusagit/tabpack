@@ -663,6 +663,19 @@ def test_gram_square_capacity_uses_active_shapes():
     torch.testing.assert_close(actual, _torch_gram_newton_schulz(update, 5), rtol=.01, atol=.02)
 
 
+def test_gram_flops_respect_prefix_sizes():
+    module = nn.LinearPack(
+        in_features=[32, 256], out_features=[64, 32], pack_size=2, device='cuda'
+    )
+    plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
+    regular, gram = estimate_newton_schulz_flops(plan.gemm_flops, 5)
+    assert gram < regular
+    module.enable_dense_input_optimization = True
+    plan = GramNewtonSchulz(module, module.weight.device, (32, 32, 32, 4, 2))
+    regular, gram = estimate_newton_schulz_flops(plan.gemm_flops, 5)
+    assert regular < gram
+
+
 @pytest.mark.parametrize('cols', [64, 4096])
 def test_shape_aware_gram_fresh_inputs(cols):
     from dev.nosorozhek.custom.kernels.gram_newton_schulz import GramNewtonSchulz, ReplayGram

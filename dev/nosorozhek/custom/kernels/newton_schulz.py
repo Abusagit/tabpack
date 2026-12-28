@@ -9,11 +9,18 @@ from torch import Tensor
 
 from tabpackage import nn
 
-from .utils import _locate_matrix, resolve_matmul_dtypes
+from .utils import GEMM_CONFIGS, _locate_matrix, resolve_matmul_dtypes
 
 Options = tuple[int, int, int, int, int]
 
 
+@triton.autotune(
+    configs=GEMM_CONFIGS,
+    key=[
+        'count', 'AM', 'AR', 'AC', 'BM', 'BR', 'BC', 'DM', 'DR', 'DC',
+        'BLOCK_M', 'BLOCK_N', 'HAS_ADDEND', 'INPUT_PRECISION',
+    ],
+)
 @triton.jit
 def _grouped_gemm(
     A,
@@ -37,6 +44,7 @@ def _grouped_gemm(
     DC,
     ALPHA: tl.constexpr,
     BETA: tl.constexpr,
+    HAS_ADDEND: tl.constexpr,
     BLOCK_M: tl.constexpr,
     BLOCK_N: tl.constexpr,
     BLOCK_K: tl.constexpr,
@@ -74,7 +82,7 @@ def _grouped_gemm(
             other=0,
         )
         acc = tl.dot(a, b, acc, input_precision=INPUT_PRECISION)
-    if BETA != 0:
+    if HAS_ADDEND:
         add = tl.load(
             C + matrix * CM + r[:, None] * CR + c[None, :] * CC,
             (r[:, None] < m) & (c[None, :] < n),
@@ -100,7 +108,14 @@ class NewtonSchulz:
             if module.out_features is None
             else module.out_features.tolist()
         )
-        cols = [module.max_in_features] * module.pack_size
+        cols = (
+            module.in_features.tolist()
+            if (
+                getattr(module, 'enable_dense_input_optimization', False)
+                and module.in_features is not None
+            )
+            else [module.max_in_features] * module.pack_size
+        )
         self.transpose = module.max_out_features > module.max_in_features
         if self.transpose:
             rows, cols = cols, rows
@@ -166,7 +181,7 @@ class NewtonSchulz:
         if output.dtype != dtype or (beta != 0 and addend.dtype != dtype):
             raise TypeError('Newton-Schulz GEMM buffers must have matching dtypes')
         sizes, prefix, tiles = self.layouts[op]
-        block_m, block_n, block_k, num_warps, num_stages = self.options
+        block_m, block_n, *_ = self.options
         _grouped_gemm[(tiles,)](
             lhs,
             rhs,
@@ -181,12 +196,10 @@ class NewtonSchulz:
             *output.stride(),
             alpha,
             beta,
-            block_m,
-            block_n,
-            block_k,
+            HAS_ADDEND=beta != 0,
+            BLOCK_M=block_m,
+            BLOCK_N=block_n,
             SEARCH_STEPS=lhs.shape[0].bit_length(),
             ACC_DTYPE=acc_dtype,
             INPUT_PRECISION=input_precision,
-            num_warps=num_warps,
-            num_stages=num_stages,
         )

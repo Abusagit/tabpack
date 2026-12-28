@@ -550,21 +550,26 @@ python -m common.run CONFIG --epoch 1 --wait 20 --warmup 3 --steps 20 \
 
 This is a speed check, not a quality/convergence experiment.
 
-### Fused Muon training variant
+### Independent training options
 
-Use `--variant fused-muon` to enable grouped Muon and reuse the momentum and
-update tensors computed during padding validation. This keeps more temporary
-tensors alive until the step applies the updates. All groups are checked before
-any parameter changes.
+| CLI flag | JSON key | Effect |
+|---|---|---|
+| `--reuse-grouped-preflight` | `reuse_grouped_preflight` | Select grouped Muon and reuse the momentum and update tensors from padding validation (H1). |
+| `--fuse-cosine-linear` | `fuse_cosine_linear` | Fuse cosine embeddings and the first projection with Triton (H3). Keep the configured optimizer. |
 
-For indexed CUDA training with BF16 autocast and cosine embeddings, the variant
-also uses Triton to fuse the embeddings and first linear projection. The backward
-pass recomputes embeddings in tiles. Unsupported layouts and evaluation use the
-standard model path. Maps Routing has no numerical embeddings, so only the
-optimizer changes. Use eager execution and the grouped Muon prerequisites above.
+Both options default to false and require eager training. Pass either flag alone
+or both together. The CLI overrides JSON, including `--no-reuse-grouped-preflight`
+and `--no-fuse-cosine-linear`. With reuse off, `use_cublas_muon` selects the backend.
+
+H1 retains temporary tensors until each update. H3 applies to indexed CUDA
+training with BF16 autocast and recomputes embeddings in backward. Evaluation,
+unsupported layouts and Maps Routing use the standard model path.
+
+For a short run with both options, use
 
 ```bash
-python -m common.run common/configs/homecredit.json --variant fused-muon \
+python -m common.run common/configs/homecredit.json \
+    --reuse-grouped-preflight --fuse-cosine-linear \
     --profile timing --epoch 1 --wait 3 --warmup 3 --steps 12 \
     --num-steps 18 --stop-after-profile
 ```

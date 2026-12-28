@@ -3,7 +3,8 @@
     python -m common.run CONFIG.json [--mode train|infer] [--profile MODE]
                          [--epoch E] [--wait M] [--warmup Y] [--steps N] [--repeat X]
                          [--out DIR] [--max-epochs K]
-                         [--variant native|compiled|fused-muon]
+                         [--variant native|compiled]
+                         [--reuse-grouped-preflight] [--fuse-cosine-linear]
 
 See common/README.md for the full instructions, nsys/ncu wrappers and outputs.
 """
@@ -53,22 +54,7 @@ def _compiled(kwargs: dict) -> dict:
     }
 
 
-def _fused_muon(kwargs: dict) -> dict:
-    """Reuse grouped updates and fuse the first projection for cosine embeddings."""
-    if any(kwargs.get(k) for k in COMPILE_KEYS):
-        raise ValueError('fused-muon requires eager training')
-    return {
-        **kwargs,
-        'optimizer': {
-            **kwargs['optimizer'],
-            'muon_backend': 'grouped',
-            'reuse_grouped_preflight': True,
-        },
-        'model': {**kwargs['model'], 'fuse_cosine_linear': True},
-    }
-
-
-VARIANTS = {'native': _native, 'compiled': _compiled, 'fused-muon': _fused_muon}
+VARIANTS = {'native': _native, 'compiled': _compiled}
 
 
 class _ProfileFinished(Exception):
@@ -150,8 +136,9 @@ def _sigmoid_squeeze(x):
 
 
 def build_train_kwargs(cfg, meta, datasets, max_epochs):
-    if not isinstance(cfg.get('use_cublas_muon', False), bool):
-        raise TypeError('use_cublas_muon must be a boolean')
+    for key in ('use_cublas_muon', 'reuse_grouped_preflight', 'fuse_cosine_linear'):
+        if not isinstance(cfg.get(key, False), bool):
+            raise TypeError(f'{key} must be a boolean')
     loss_fn, metric, transform, metric_name = make_task(meta)
     criterion = tabpackage.EvalCriterionConfig(
         dataset='val',
@@ -168,6 +155,9 @@ def build_train_kwargs(cfg, meta, datasets, max_epochs):
         ),
         'forward_impl': cfg.get('forward_impl', 'indexed'),
     }
+    if cfg.get('fuse_cosine_linear'):
+        model['fuse_cosine_linear'] = True
+    reuse = cfg.get('reuse_grouped_preflight', False)
     return {
         'datasets': datasets,
         'n_models': cfg['n_models'],
@@ -178,8 +168,9 @@ def build_train_kwargs(cfg, meta, datasets, max_epochs):
             'type': tabpackage.optim.MuonAdamWPack,
             'muon_skip_zero_updates': cfg.get('muon_skip_zero_updates', False),
             'muon_backend': 'grouped'
-            if cfg.get('use_cublas_muon', False)
+            if reuse or cfg.get('use_cublas_muon', False)
             else 'padded',
+            'reuse_grouped_preflight': reuse,
         },
         'batch_size': cfg['batch_size'],
         'max_epochs': max_epochs,
@@ -413,8 +404,26 @@ def main(argv=None):
         action='store_true',
         help='record backbone padding and work estimates per profiled training epoch',
     )
+    p.add_argument(
+        '--reuse-grouped-preflight',
+        action=argparse.BooleanOptionalAction,
+        help='enable grouped Muon and reuse validated momentum and updates',
+    )
+    p.add_argument(
+        '--fuse-cosine-linear',
+        action=argparse.BooleanOptionalAction,
+        help='fuse cosine embeddings and the first projection on supported batches',
+    )
     args = p.parse_args(argv)
     cfg = json.loads(args.config.read_text())
+    for key in ('reuse_grouped_preflight', 'fuse_cosine_linear'):
+        override = getattr(args, key)
+        if override is not None:
+            cfg[key] = override
+    if (cfg.get('reuse_grouped_preflight') or cfg.get('fuse_cosine_linear')) and (
+        args.variant == 'compiled' or any(cfg.get(k) for k in COMPILE_KEYS)
+    ):
+        p.error('preflight reuse and cosine fusion require eager training')
     num_steps = args.num_steps if args.num_steps is not None else cfg.get('num_steps')
     if num_steps is not None and (type(num_steps) is not int or num_steps < 1):
         p.error('num_steps must be a positive integer')

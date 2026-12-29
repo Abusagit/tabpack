@@ -1,11 +1,15 @@
 """Transfers at the native TabPack / active-only activation boundaries."""
 
+from functools import cached_property
 from typing import Any
 
 import torch
 import triton
 import triton.language as tl
 from torch.autograd.function import once_differentiable
+
+TRANSFER_BLOCK = 1024
+HEAD_BLOCK = 32
 
 
 @triton.jit(
@@ -78,7 +82,8 @@ class MatrixTransfer:
         for member, (rows, columns) in enumerate(shapes):
             descs.append((total, rows, columns))
             tasks.extend(
-                (member, chunk) for chunk in range(triton.cdiv(rows * columns, 1024))
+                (member, chunk)
+                for chunk in range(triton.cdiv(rows * columns, TRANSFER_BLOCK))
             )
             total += rows * columns
         self.size = total
@@ -99,7 +104,7 @@ class MatrixTransfer:
             self.tasks,
             *source.stride(),
             self.row_stride,
-            1024,
+            TRANSFER_BLOCK,
         )
         return output
 
@@ -107,8 +112,14 @@ class MatrixTransfer:
         output = torch.empty(self.padded_shape, dtype=dtype, device=source.device)
         _, rows, columns = self.padded_shape
         kernel: Any = _unpack_matrix
-        kernel[(triton.cdiv(rows * columns, 1024), self.padded_shape[0])](
-            source, output, self.descriptors, rows, columns, self.row_stride, 1024
+        kernel[(triton.cdiv(rows * columns, TRANSFER_BLOCK), self.padded_shape[0])](
+            source,
+            output,
+            self.descriptors,
+            rows,
+            columns,
+            self.row_stride,
+            TRANSFER_BLOCK,
         )
         return output
 
@@ -116,9 +127,11 @@ class MatrixTransfer:
 class ActivationTransfer(MatrixTransfer):
     """Transfer padded member matrices to/from batch-major feature columns."""
 
-    def __init__(self, shapes, padded_shape, device):
+    def __init__(self, shapes, padded_shape, device, *, cached_head_tiles=False):
+        self.cached_head_tiles = cached_head_tiles
         self.padded_shape = tuple(padded_shape)
-        self.row_stride = sum(columns for _, columns in shapes)
+        self.widths = tuple(columns for _, columns in shapes)
+        self.row_stride = sum(self.widths)
         self.compact_shape = (padded_shape[1], self.row_stride)
         self.size = self.compact_shape[0] * self.row_stride
         descriptors, tasks = [], []
@@ -126,11 +139,26 @@ class ActivationTransfer(MatrixTransfer):
         for member, (rows, columns) in enumerate(shapes):
             descriptors.append((offset, rows, columns))
             tasks.extend(
-                (member, chunk) for chunk in range(triton.cdiv(rows * columns, 1024))
+                (member, chunk)
+                for chunk in range(triton.cdiv(rows * columns, TRANSFER_BLOCK))
             )
             offset += columns
         self.descriptors = torch.tensor(descriptors, dtype=torch.int64, device=device)
         self.tasks = torch.tensor(tasks, dtype=torch.int32, device=device)
+
+    @cached_property
+    def head_tiles(self):
+        if not self.cached_head_tiles:
+            return None
+        tiles = [
+            (member, tile)
+            for member, width in enumerate(self.widths)
+            for tile in range(triton.cdiv(width, HEAD_BLOCK))
+        ]
+        with torch.inference_mode(False):
+            return torch.tensor(
+                tiles, dtype=torch.int32, device=self.descriptors.device
+            )
 
 
 class _Pack(torch.autograd.Function):

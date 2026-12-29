@@ -13,6 +13,7 @@ from torch.autograd.function import once_differentiable
 from tabpack_experimental.fixed_slot_matrix import (
     RectangularFixedSlotPlan,
     _bias_gradient,
+    _rectangular_dw_db,
     active_members,
 )
 from tabpack_experimental.grouped_gemm import dropout_scale
@@ -29,6 +30,7 @@ def _block_pointwise(
     Z,
     Y,
     DerivativeMask,
+    CarryGrad,
     Mask,
     Keep,
     Seed,
@@ -62,7 +64,11 @@ def _block_pointwise(
                     tl.store(DerivativeMask + j, active & (v > 0), valid)
                 v = tl.maximum(v, 0)
         else:
-            v = tl.load(X + j, valid & active, 0).to(tl.float32)
+            dy = tl.load(X + j, valid, 0)
+            if CarryGrad is not None:
+                # The dX GEMM writes only participating columns.
+                tl.store(CarryGrad + j, dy, valid & ~active)
+            v = dy.to(tl.float32)
             if RELU:
                 z = tl.load(Z + j, valid & active, 0)
                 v = tl.where(z > 0, v, 0)
@@ -112,10 +118,12 @@ def _gradient_zero_tasks(shapes, selected, device):
 
 
 class _SquareGemm:
-    def __init__(self, widths, batch, layout, participating, device, tile):
+    def __init__(self, widths, batch, layout, participating, device, tile, slot_index):
         from tabpack_experimental.active_fixed_slot import ActiveSlotPlan
 
-        self.plan = ActiveSlotPlan(widths, batch, layout, participating, device, tile)
+        self.plan = ActiveSlotPlan(
+            widths, batch, layout, participating, device, tile, slot_index
+        )
         self.inputs = self.outputs = self.plan.stride
         self.bias_size = self.plan.bias_size
         self.weight_size = self.plan.weight_size
@@ -130,6 +138,7 @@ class _SquareGemm:
         out,
         *,
         relu_mask=None,
+        relu=False,
         dropout_keep=None,
         dropout_seed=None,
     ):
@@ -152,6 +161,7 @@ class _SquareGemm:
                 relu_mask,
                 dropout_keep,
                 dropout_seed,
+                relu or relu_mask is not None,
                 num_warps=4,
             )
 
@@ -182,6 +192,7 @@ class _SquareGemm:
                 dz,
                 x,
                 dw,
+                db,
                 p.descriptors,
                 p.weight_tasks,
                 p.stride,
@@ -191,7 +202,7 @@ class _SquareGemm:
                 32,
                 num_warps=4,
             )
-        if db is not None and len(p.bias_tasks):
+        elif db is not None and len(p.bias_tasks):
             active_slot_db[(len(p.bias_tasks),)](
                 dz,
                 db,
@@ -206,9 +217,9 @@ class _SquareGemm:
 
 
 class _RectangularGemm:
-    def __init__(self, shapes, batch, active, device, tile):
+    def __init__(self, shapes, batch, active, device, tile, *, member_major):
         self.plan = RectangularFixedSlotPlan(
-            shapes, batch, active, device=device, tile=tile
+            shapes, batch, active, device=device, tile=tile, member_major=member_major
         )
         for name in ('inputs', 'outputs', 'weight_size', 'bias_size', 'batch'):
             setattr(self, name, getattr(self.plan, name))
@@ -220,9 +231,15 @@ class _RectangularGemm:
         p = self.plan
         if dx is not None:
             p.input_grad.run(dz, weight, dx)
-        if dw is not None:
+        if dw is not None and db is not None:
+            g = p.weight_grad
+            if len(g.tasks):
+                _rectangular_dw_db[(len(g.tasks),)](
+                    dz, x, dw, db, g.descriptors, g.tasks, *g.tile, num_warps=4
+                )
+        elif dw is not None:
             p.weight_grad.run(dz, x, dw, round_output=True)
-        if db is not None and len(p.bias_tasks):
+        elif db is not None and len(p.bias_tasks):
             _bias_gradient[(len(p.bias_tasks),)](
                 dz, db, p.forward.descriptors, p.bias_tasks, 128, 32, num_warps=4
             )
@@ -258,6 +275,7 @@ class _BlockPlan:
         dropout=False,
         seed=None,
         derivative_mask=None,
+        carry_grad=None,
     ):
         if out.numel():
             _block_pointwise[(triton.cdiv(out.numel(), 1024),)](
@@ -265,6 +283,7 @@ class _BlockPlan:
                 z,
                 out,
                 derivative_mask,
+                carry_grad,
                 self.mask,
                 self.keep,
                 seed,
@@ -282,11 +301,13 @@ class _BlockPlan:
 
 class _GroupedLayer(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, weight, bias, seed, plan, activation, dropout):
+    def forward(ctx, x, weight, bias, seed, plan, activation, dropout, save_mask):
         g = plan.gemm
         out = x.new_empty((g.batch, g.outputs))
         preactivation = (
-            torch.empty_like(out, dtype=torch.bool) if activation == 'relu' else None
+            torch.empty_like(out, dtype=torch.bool)
+            if activation == 'relu' and save_mask
+            else None
         )
         if plan.epilogue == 'separate':
             linear = torch.empty_like(out)
@@ -302,6 +323,7 @@ class _GroupedLayer(torch.autograd.Function):
                 bias,
                 out,
                 relu_mask=preactivation,
+                relu=activation == 'relu',
                 dropout_keep=plan.keep if fused_dropout else None,
                 dropout_seed=seed if fused_dropout and plan.stochastic else None,
             )
@@ -321,10 +343,17 @@ class _GroupedLayer(torch.autograd.Function):
         plan, g = ctx.plan, ctx.plan.gemm
         dy = grad.contiguous()
         dz = torch.empty_like(dy)
-        plan.pointwise(
-            dy, preactivation, dz, 'backward', ctx.activation, ctx.dropout, seed
-        )
         dx = torch.empty_like(x) if ctx.needs_input_grad[0] else None
+        plan.pointwise(
+            dy,
+            preactivation,
+            dz,
+            'backward',
+            ctx.activation,
+            ctx.dropout,
+            seed,
+            carry_grad=dx if plan.carry and not plan.all_participating else None,
+        )
         # Active tiles overwrite their slots. Dense autograd gradients still need
         # zeros in every slot the layer did not execute.
         dw = torch.empty_like(weight) if ctx.needs_input_grad[1] else None
@@ -337,15 +366,14 @@ class _GroupedLayer(torch.autograd.Function):
         tasks = plan.gradient_zero_tasks
         if tasks is not None and (dw is not None or db is not None):
             _zero_unwritten_gradients[(len(tasks),)](dw, db, tasks, _GRAD_ZERO_BLOCK)
-        if dx is not None and plan.carry and not plan.all_participating:
-            plan.pointwise(dy, None, dx, 'carry', ctx.activation)
-        return dx, dw, db, None, None, None, None
+        return dx, dw, db, None, None, None, None, None
 
 
 class GroupedMLPBlock(nn.Module):
     """Stable parameters and routed batch-major activations for one MLP block.
 
     Widths are specified in (input, output) order through separate arguments.
+    slot_ids lists the original candidate IDs with permanent parameter storage.
     Square blocks carry nonparticipating columns through unchanged. Rectangular
     blocks transform all routed members.
     ReLU and identity activation share packed dropout and first-order backward.
@@ -363,6 +391,7 @@ class GroupedMLPBlock(nn.Module):
         tile=64,
         cache_size=32,
         epilogue='separate',
+        slot_ids=None,
     ):
         super().__init__()
         self.input_widths = tuple(map(int, input_widths))
@@ -377,6 +406,13 @@ class GroupedMLPBlock(nn.Module):
         self.shapes = tuple(zip(self.output_widths, self.input_widths))
         self.widths = self.output_widths
         self.square = self.input_widths == self.output_widths
+        # Activations use global candidate IDs. Parameter and optimizer slots
+        # are dense in the original order of candidates that own this layer.
+        self.slot_ids = active_members(slot_ids, n)
+        if self.slot_ids != tuple(sorted(self.slot_ids)):
+            raise ValueError('Parameter slots must follow original candidate order')
+        self.slot_index = {i: j for j, i in enumerate(self.slot_ids)}
+        self.parameter_shapes = tuple(self.shapes[i] for i in self.slot_ids)
         if epilogue not in EPILOGUES:
             raise ValueError('Expected a separate, relu or relu_dropout epilogue')
         self.activation = activation
@@ -399,22 +435,37 @@ class GroupedMLPBlock(nn.Module):
         self.stochastic = any(0 < p < 1 for p in self.dropout)
         self.has_dropout = any(p > 0 for p in self.dropout)
         self.weight = nn.Parameter(
-            torch.empty(sum(h * d for h, d in self.shapes), device=device, dtype=dtype)
+            torch.empty(
+                sum(h * d for h, d in self.parameter_shapes), device=device, dtype=dtype
+            )
         )
         self.bias = nn.Parameter(
-            torch.zeros(sum(self.output_widths), device=device, dtype=dtype)
+            torch.zeros(
+                sum(h for h, _ in self.parameter_shapes), device=device, dtype=dtype
+            )
         )
         with torch.no_grad():
             off = 0
-            for h, d in self.shapes:
+            for h, d in self.parameter_shapes:
                 self.weight[off : off + h * d].normal_(std=math.sqrt(2 / d))
                 off += h * d
         self._plans = OrderedDict()
 
-    def prepare(self, batch, active=None, participating=None):
+    def replace_slots(self, ids, weight, bias):
+        """Install a permanent subset after the optimizer state has been copied."""
+        self.slot_ids = ids
+        self.slot_index = {i: j for j, i in enumerate(ids)}
+        self.parameter_shapes = tuple(self.shapes[i] for i in ids)
+        self.weight, self.bias = weight, bias
+        self._plans.clear()
+
+    def participants(self, active):
+        return tuple(i for i in active if i in self.slot_index)
+
+    def prepare(self, batch, active=None, participating=None, *, member_major=False):
         active = active_members(active, len(self.shapes))
         selected = (
-            active
+            self.participants(active)
             if participating is None
             else active_members(participating, len(self.shapes))
         )
@@ -422,11 +473,15 @@ class GroupedMLPBlock(nn.Module):
             raise ValueError(
                 'Participating candidates must belong to the active layout'
             )
+        if any(i not in self.slot_index for i in selected):
+            raise ValueError('Participating candidate has no parameter slot')
         if not self.square and set(selected) != set(active):
             raise ValueError('Rectangular blocks must transform every active candidate')
         if batch < 1:
             raise ValueError('Expected a positive batch size')
-        key = (batch, active, selected, self.weight.device, self.tile)
+        if member_major and self.square:
+            raise ValueError('Member-major input requires a rectangular layer')
+        key = (batch, active, selected, self.weight.device, self.tile, member_major)
         if key not in self._plans:
             layout = active
             with torch.inference_mode(False):
@@ -438,14 +493,16 @@ class GroupedMLPBlock(nn.Module):
                         selected,
                         self.weight.device,
                         self.tile,
+                        self.slot_index,
                     )
                 else:
                     gemm = _RectangularGemm(
-                        self.shapes,
+                        self.parameter_shapes,
                         batch,
-                        active,
+                        tuple(self.slot_index[i] for i in active),
                         self.weight.device,
                         (self.tile, self.tile, 32),
+                        member_major=member_major,
                     )
                 mask = torch.tensor(
                     [
@@ -473,7 +530,11 @@ class GroupedMLPBlock(nn.Module):
                     self.square,
                     any(self.dropout[i] > 0 for i in selected),
                     any(0 < self.dropout[i] < 1 for i in selected),
-                    _gradient_zero_tasks(self.shapes, selected, self.weight.device),
+                    _gradient_zero_tasks(
+                        self.parameter_shapes,
+                        (self.slot_index[i] for i in selected),
+                        self.weight.device,
+                    ),
                     self.epilogue,
                 )
             self._plans[key] = plan
@@ -484,17 +545,24 @@ class GroupedMLPBlock(nn.Module):
 
     def forward(self, x, active=None, seed=None, *, participating=None):
         if (
-            x.ndim != 2
+            x.ndim not in (2, 3)
             or not x.is_contiguous()
             or x.device.type != 'cuda'
             or x.device != self.weight.device
             or x.dtype not in (torch.float16, torch.bfloat16)
         ):
-            raise ValueError(
-                'Expected contiguous CUDA FP16/BF16 batch-major activations'
-            )
-        plan = self.prepare(x.shape[0], active, participating)
-        if x.shape[1] != plan.inputs:
+            raise ValueError('Expected contiguous CUDA FP16/BF16 activations')
+        member_major = x.ndim == 3
+        if member_major:
+            active = active_members(active, len(self.shapes))
+            if len(active) != x.size(0) or any(
+                self.input_widths[i] != x.size(2) for i in active
+            ):
+                raise ValueError('Direct input does not match the routed members')
+        plan = self.prepare(
+            x.size(-2), active, participating, member_major=member_major
+        )
+        if not member_major and x.shape[1] != plan.inputs:
             raise ValueError('Input width does not match the routed layout')
         dropout = self.training and plan.has_dropout
         if dropout and plan.stochastic and seed is None:
@@ -504,8 +572,9 @@ class GroupedMLPBlock(nn.Module):
         ):
             raise ValueError('Expected a scalar int64 seed on the activation device')
         weight = self.weight
-        if plan.gradient_zero_tasks is None:
-            # With every slot participating, one cast saves repeated FP32 tile loads.
+        # Keep the full-pack cast fast path. Mixed-depth blocks cast in the
+        # GEMM so they do not allocate an extra weight buffer for each layer.
+        if plan.gradient_zero_tasks is None and len(self.slot_ids) == len(self.shapes):
             weight = weight.to(x.dtype)
         return _GroupedLayer.apply(
             x,
@@ -515,4 +584,5 @@ class GroupedMLPBlock(nn.Module):
             plan,
             self.activation,
             dropout,
+            torch.is_grad_enabled(),
         )

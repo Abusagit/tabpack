@@ -1,7 +1,6 @@
 """Transfers at the native TabPack / active-only activation boundaries."""
 
 from functools import cached_property
-from itertools import accumulate
 from typing import Any
 
 import torch
@@ -128,7 +127,8 @@ class MatrixTransfer:
 class ActivationTransfer(MatrixTransfer):
     """Transfer padded member matrices to/from batch-major feature columns."""
 
-    def __init__(self, shapes, padded_shape, device):
+    def __init__(self, shapes, padded_shape, device, *, cached_head_tiles=False):
+        self.cached_head_tiles = cached_head_tiles
         self.padded_shape = tuple(padded_shape)
         self.widths = tuple(columns for _, columns in shapes)
         self.row_stride = sum(self.widths)
@@ -148,13 +148,17 @@ class ActivationTransfer(MatrixTransfer):
 
     @cached_property
     def head_tiles(self):
-        counts = (triton.cdiv(width, HEAD_BLOCK) for width in self.widths)
-        offsets = list(accumulate(counts, initial=0))
+        if not self.cached_head_tiles:
+            return None
+        tiles = [
+            (member, tile)
+            for member, width in enumerate(self.widths)
+            for tile in range(triton.cdiv(width, HEAD_BLOCK))
+        ]
         with torch.inference_mode(False):
-            prefix = torch.tensor(
-                offsets, dtype=torch.int32, device=self.descriptors.device
+            return torch.tensor(
+                tiles, dtype=torch.int32, device=self.descriptors.device
             )
-        return prefix, offsets[-1]
 
 
 class _Pack(torch.autograd.Function):

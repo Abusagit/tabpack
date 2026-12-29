@@ -184,7 +184,8 @@ def test_checkpoint_transfers_only_missing_slots(monkeypatch, ids):
 
 
 @cuda
-def test_runner_reloads_after_permanent_pruning(tmp_path):
+@pytest.mark.parametrize('cached_head_tiles', [False, True])
+def test_runner_reloads_after_permanent_pruning(tmp_path, cached_head_tiles):
     """Stop member 0 early, then reload it twice after runner hooks are removed."""
     from types import SimpleNamespace
 
@@ -231,6 +232,7 @@ def test_runner_reloads_after_permanent_pruning(tmp_path):
         compact_embeddings=True,
         direct_input=None,
         grouped_head=True,
+        cached_head_tiles=cached_head_tiles,
         reclaim_threshold=0.01,
         padded_checkpoints=False,
         rectangular_epilogue='relu_dropout',

@@ -39,9 +39,12 @@ def main(argv=None):
     custom.add_argument('--reclaim-threshold', type=float)
     custom.add_argument('--compact-embeddings', action='store_true')
     custom.add_argument('--grouped-head', action='store_true')
+    custom.add_argument('--cached-head-tiles', action='store_true')
     custom.add_argument('--direct-input', action=argparse.BooleanOptionalAction)
     custom.add_argument('--fully-fused', action='store_true')
     selected, common_argv = custom.parse_known_args(argv)
+    if selected.cached_head_tiles and not selected.grouped_head:
+        parser.error('--cached-head-tiles requires --grouped-head')
     if (
         selected.reclaim_threshold is not None
         and not 0 < selected.reclaim_threshold <= 1
@@ -119,6 +122,7 @@ def main(argv=None):
                 'grouped_first': selected.variant == 'active_grouped_first',
                 'compact_embeddings': selected.compact_embeddings,
                 'grouped_output_head': selected.grouped_head,
+                'cached_head_tiles': selected.cached_head_tiles,
                 'direct_input': any(b.direct_input for b in backends),
                 'reclaim_threshold': selected.reclaim_threshold,
                 'reclaimed_layers': sum(b.reclaims for b in backends),

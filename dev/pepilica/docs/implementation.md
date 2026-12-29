@@ -34,6 +34,7 @@ ReLU skips its derivative mask automatically under `no_grad` or
 | `--compact-embeddings` | Write cosine embeddings and one-hot features directly into active columns. Recompute phases in backward. Requires `CosineEmbeddingsPack`. |
 | `--direct-input` / `--no-direct-input` | Require direct reads from `[members, batch, features]` or force column packing. The default selects direct reads for grouped rectangular projections with uniform input widths and no numerical embeddings. |
 | `--grouped-head` | Read compact hidden features and return compact input gradients. Only predictions use `[models, batch, outputs]`. Best suited to small outputs. |
+| `--cached-head-tiles` | With `--grouped-head`, cache one (member, local tile) pair per valid tile for weight and bias gradients. The default grid spans the maximum width and exits early for unused tiles. Both schedules reduce bias only on tile zero. |
 
 All options except the square epilogue require `active_grouped_first`.
 Direct input keeps one-hot encoding, feature concatenation and the precision

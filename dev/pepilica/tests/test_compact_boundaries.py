@@ -77,22 +77,38 @@ def test_compact_boundaries(embeddings, head, shared):
 @cuda
 @pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
 @pytest.mark.parametrize('outputs', [1, 3])
-def test_grouped_head_gradients(dtype, outputs):
+@pytest.mark.parametrize('cached', [False, True])
+def test_grouped_head_gradients(dtype, outputs, cached):
     from tabpack_experimental.grouped_head import GroupedHead
     from tabpack_experimental.transfers import ActivationTransfer
 
     widths = (7, 131, 32)
     n, batch = len(widths), 67
     plan = ActivationTransfer(
-        [(batch, h) for h in widths], (n, batch, max(widths)), 'cuda'
+        [(batch, h) for h in widths],
+        (n, batch, max(widths)),
+        'cuda',
+        cached_head_tiles=cached,
     )
     x = torch.randn(batch, sum(widths), device='cuda', dtype=dtype, requires_grad=True)
     w = torch.randn(n, outputs, max(widths), device='cuda', requires_grad=True)
     b = torch.randn(n, outputs, device='cuda', requires_grad=True)
     y = GroupedHead.apply(x, w, b, plan)
-    prefix, tiles = plan.head_tiles
-    assert prefix.tolist() == [0, 1, 6, 7] and tiles == 7
-    assert plan.head_tiles[0] is prefix
+    if cached:
+        tiles = plan.head_tiles
+        assert tiles.dtype == torch.int32 and tiles.is_contiguous()
+        assert tiles.tolist() == [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [1, 2],
+            [1, 3],
+            [1, 4],
+            [2, 0],
+        ]
+        assert plan.head_tiles is tiles
+    else:
+        assert plan.head_tiles is None
     ref = torch.stack(
         [
             F.linear(
@@ -276,6 +292,8 @@ def test_direct_input_override(enabled):
 
 
 def test_compact_options_require_compatible_inputs():
+    with pytest.raises(ValueError, match='grouped head'):
+        ActiveTabPackBackend(None, None, [], [], cached_head_tiles=True)
     model = nn.Module()
     model.num_module = nn.Identity()
     with pytest.raises(ValueError, match='unembedded'):

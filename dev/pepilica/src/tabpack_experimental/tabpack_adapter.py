@@ -60,6 +60,7 @@ class ActiveTabPackBackend:
         compact_embeddings=False,
         direct_input=None,
         grouped_head=False,
+        cached_head_tiles=False,
         reclaim_threshold=None,
         rectangular_epilogue='separate',
         square_epilogue='separate',
@@ -80,6 +81,9 @@ class ActiveTabPackBackend:
             'newton_schulz_algorithm': newton_schulz_algorithm,
             'gram_split_k': gram_split_k,
         }
+        if cached_head_tiles and not grouped_head:
+            raise ValueError('Cached head tiles require the grouped head')
+        self.cached_head_tiles = cached_head_tiles
         if (compact_embeddings or grouped_head) and not grouped_first:
             raise ValueError('Compact boundaries require the grouped first layer')
         if (
@@ -300,6 +304,7 @@ class ActiveTabPackBackend:
                 [(batch, self.widths[i]) for i in ids],
                 (len(ids), batch, self.output_width),
                 device,
+                cached_head_tiles=self.cached_head_tiles,
             )
             self.rebuilds += 1
             if len(self.cache) > 32:

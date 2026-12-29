@@ -13,6 +13,7 @@ from torch.autograd.function import once_differentiable
 from tabpack_experimental.fixed_slot_matrix import (
     RectangularFixedSlotPlan,
     _bias_gradient,
+    _rectangular_dw_db,
     active_members,
 )
 from tabpack_experimental.grouped_gemm import dropout_scale
@@ -29,6 +30,7 @@ def _block_pointwise(
     Z,
     Y,
     DerivativeMask,
+    CarryGrad,
     Mask,
     Keep,
     Seed,
@@ -62,7 +64,11 @@ def _block_pointwise(
                     tl.store(DerivativeMask + j, active & (v > 0), valid)
                 v = tl.maximum(v, 0)
         else:
-            v = tl.load(X + j, valid & active, 0).to(tl.float32)
+            dy = tl.load(X + j, valid, 0)
+            if CarryGrad is not None:
+                # The dX GEMM writes only participating columns.
+                tl.store(CarryGrad + j, dy, valid & ~active)
+            v = dy.to(tl.float32)
             if RELU:
                 z = tl.load(Z + j, valid & active, 0)
                 v = tl.where(z > 0, v, 0)
@@ -186,6 +192,7 @@ class _SquareGemm:
                 dz,
                 x,
                 dw,
+                db,
                 p.descriptors,
                 p.weight_tasks,
                 p.stride,
@@ -195,7 +202,7 @@ class _SquareGemm:
                 32,
                 num_warps=4,
             )
-        if db is not None and len(p.bias_tasks):
+        elif db is not None and len(p.bias_tasks):
             active_slot_db[(len(p.bias_tasks),)](
                 dz,
                 db,
@@ -224,9 +231,15 @@ class _RectangularGemm:
         p = self.plan
         if dx is not None:
             p.input_grad.run(dz, weight, dx)
-        if dw is not None:
+        if dw is not None and db is not None:
+            g = p.weight_grad
+            if len(g.tasks):
+                _rectangular_dw_db[(len(g.tasks),)](
+                    dz, x, dw, db, g.descriptors, g.tasks, *g.tile, num_warps=4
+                )
+        elif dw is not None:
             p.weight_grad.run(dz, x, dw, round_output=True)
-        if db is not None and len(p.bias_tasks):
+        elif db is not None and len(p.bias_tasks):
             _bias_gradient[(len(p.bias_tasks),)](
                 dz, db, p.forward.descriptors, p.bias_tasks, 128, 32, num_warps=4
             )
@@ -262,6 +275,7 @@ class _BlockPlan:
         dropout=False,
         seed=None,
         derivative_mask=None,
+        carry_grad=None,
     ):
         if out.numel():
             _block_pointwise[(triton.cdiv(out.numel(), 1024),)](
@@ -269,6 +283,7 @@ class _BlockPlan:
                 z,
                 out,
                 derivative_mask,
+                carry_grad,
                 self.mask,
                 self.keep,
                 seed,
@@ -328,10 +343,17 @@ class _GroupedLayer(torch.autograd.Function):
         plan, g = ctx.plan, ctx.plan.gemm
         dy = grad.contiguous()
         dz = torch.empty_like(dy)
-        plan.pointwise(
-            dy, preactivation, dz, 'backward', ctx.activation, ctx.dropout, seed
-        )
         dx = torch.empty_like(x) if ctx.needs_input_grad[0] else None
+        plan.pointwise(
+            dy,
+            preactivation,
+            dz,
+            'backward',
+            ctx.activation,
+            ctx.dropout,
+            seed,
+            carry_grad=dx if plan.carry and not plan.all_participating else None,
+        )
         # Active tiles overwrite their slots. Dense autograd gradients still need
         # zeros in every slot the layer did not execute.
         dw = torch.empty_like(weight) if ctx.needs_input_grad[1] else None
@@ -344,8 +366,6 @@ class _GroupedLayer(torch.autograd.Function):
         tasks = plan.gradient_zero_tasks
         if tasks is not None and (dw is not None or db is not None):
             _zero_unwritten_gradients[(len(tasks),)](dw, db, tasks, _GRAD_ZERO_BLOCK)
-        if dx is not None and plan.carry and not plan.all_participating:
-            plan.pointwise(dy, None, dx, 'carry', ctx.activation)
         return dx, dw, db, None, None, None, None, None
 
 

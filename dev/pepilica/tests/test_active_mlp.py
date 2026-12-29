@@ -71,6 +71,58 @@ def test_direct_input_matches_packed_gradients(dtype, epilogue):
 
 
 @cuda
+@pytest.mark.parametrize('square', [True, False])
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+def test_bias_gradient_with_trainable_and_frozen_weights(square, dtype):
+    outputs = (67, 16, 33)
+    inputs = outputs if square else (83, 11, 72)
+    block = GroupedMLPBlock(inputs, outputs, activation='identity')
+    active = (2, 0)
+    x = torch.randn(137, inputs[2] + inputs[0], device='cuda', dtype=dtype)
+    dy = torch.randint(-2, 3, (137, 100), device='cuda').to(dtype)
+    sums = dy.float().sum(0)
+    expected = torch.cat((sums[33:], sums.new_zeros(16), sums[:33]))
+    for weight_grad, bias_grad in ((True, True), (False, True), (True, False)):
+        block.zero_grad(set_to_none=True)
+        block.weight.requires_grad_(weight_grad)
+        block.bias.requires_grad_(bias_grad)
+        block(x, active).backward(dy)
+        if bias_grad:
+            torch.testing.assert_close(block.bias.grad, expected, rtol=0, atol=0)
+        else:
+            assert block.bias.grad is None
+        if weight_grad and bias_grad:
+            with_bias = block.weight.grad
+        elif weight_grad:
+            torch.testing.assert_close(block.weight.grad, with_bias, rtol=0, atol=0)
+        else:
+            assert block.weight.grad is None
+
+
+@cuda
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+def test_backward_carries_skipped_columns_before_relu_and_dropout(dtype):
+    widths = (17, 32, 19)
+    block = GroupedMLPBlock(
+        widths, widths, dropout=(1.0, 0.25, 1.0), epilogue='relu_dropout'
+    )
+    x = -torch.ones(17, sum(widths), device='cuda', dtype=dtype)
+    x.requires_grad_()
+    dy = torch.randn(sum(widths), 17, device='cuda', dtype=dtype).T
+    seed = torch.tensor(19, device='cuda')
+    for selected in ((1,), (), (0, 2)):
+        y = block(x, (2, 1, 0), seed, participating=selected)
+        (dx,) = torch.autograd.grad(y, x, dy)
+        for i, grad, upstream in zip(
+            (2, 1, 0), dx.split((19, 32, 17), 1), dy.split((19, 32, 17), 1), strict=True
+        ):
+            if i not in selected:
+                torch.testing.assert_close(grad, upstream, rtol=0, atol=0)
+            elif block.dropout[i] == 1:
+                assert not grad.any()
+
+
+@cuda
 def test_direct_input_requires_matching_members():
     x = torch.randn(2, 7, 16, device='cuda', dtype=torch.bfloat16)
     layer = GroupedMLPBlock((16, 10), (32, 16))

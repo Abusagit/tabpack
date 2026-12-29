@@ -116,6 +116,7 @@ def active_slot_dw(
     DY,
     X,
     DW,
+    DB,
     D,
     T,
     STRIDE,
@@ -139,6 +140,7 @@ def active_slot_dw(
     cols = ni * BN + tl.arange(0, BN)
     kk = tl.arange(0, BK)
     acc = tl.full((BM, BN), 0, tl.float32)
+    bias = tl.zeros((BM,), tl.float32)
     for start in range(tl.cdiv(BATCH, BK)):
         k = start * BK + kk
         dy = tl.load(
@@ -152,6 +154,14 @@ def active_slot_dw(
             0,
         )
         acc += tl.dot(dy, x)
+        if DB is not None:  # noqa: SIM102 - compile out the optional pointer
+            # Only the first input tile reduces dZ over the batch.
+            if ni == 0:
+                bias += tl.sum(dy.to(tl.float32), axis=1)
+    if DB is not None:  # noqa: SIM102 - compile out the optional pointer
+        if ni == 0:
+            offset = tl.load(D + member * 4 + 3)
+            tl.store(DB + offset + rows, bias.to(DY.dtype.element_ty), rows < width)
     tl.store(
         DW + wo + rows[:, None] * width + cols[None, :],
         acc.to(X.dtype.element_ty),

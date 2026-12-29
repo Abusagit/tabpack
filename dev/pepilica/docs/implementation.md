@@ -19,8 +19,14 @@ A newly active member needs fresh inputs.
 between square and rectangular blocks. `fixed_slot_matrix.py` builds
 rectangular descriptors and `grouped_gemm.py` implements grouped GEMM.
 Activations use global candidate IDs. Parameters, dense gradients and
-optimizer state use layer-local slots. Backward computes grouped dX, dW
-and db, replays dropout from its seed and zeros unwritten gradient slots.
+optimizer state use layer-local slots.
+
+Backward replays dropout and passes gradients through skipped columns in
+the same kernel. When both weights and biases require gradients, square
+and rectangular blocks compute dW and db together. Only the first input
+tile sums the bias gradient for each output. Unused gradient slots are
+zeroed before returning dense gradients to autograd.
+
 ReLU skips its derivative mask automatically under `no_grad` or
 `inference_mode`. Calling `eval()` with gradients enabled still saves it.
 

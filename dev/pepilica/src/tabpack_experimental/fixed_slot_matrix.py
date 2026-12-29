@@ -9,6 +9,61 @@ from tabpack_experimental.grouped_gemm import grouped_dot
 
 
 @triton.jit
+def _rectangular_dw_db(
+    DZ,
+    X,
+    DW,
+    DB,
+    Descriptors,
+    Tasks,
+    BM: tl.constexpr,
+    BN: tl.constexpr,
+    BK: tl.constexpr,
+):
+    task = tl.program_id(0)
+    member = tl.load(Tasks + task * 3)
+    tile_m = tl.load(Tasks + task * 3 + 1)
+    tile_n = tl.load(Tasks + task * 3 + 2)
+    desc = Descriptors + member * 13
+    zo = tl.load(desc)
+    xo = tl.load(desc + 1)
+    wo = tl.load(desc + 2)
+    outputs = tl.load(desc + 3)
+    inputs = tl.load(desc + 4)
+    batch = tl.load(desc + 5)
+    z_stride = tl.load(desc + 7)
+    x_stride = tl.load(desc + 8)
+    rows = tile_m * BM + tl.arange(0, BM)
+    cols = tile_n * BN + tl.arange(0, BN)
+    dw = tl.zeros((BM, BN), tl.float32)
+    db = tl.zeros((BM,), tl.float32)
+    for start in range(tl.cdiv(batch, BK)):
+        k = start * BK + tl.arange(0, BK)
+        # Features are contiguous for both packed and member-major inputs.
+        dz = tl.load(
+            DZ + zo + k[:, None] * z_stride + rows[None, :],
+            (k[:, None] < batch) & (rows[None, :] < outputs),
+            0,
+        )
+        x = tl.load(
+            X + xo + k[:, None] * x_stride + cols[None, :],
+            (k[:, None] < batch) & (cols[None, :] < inputs),
+            0,
+        )
+        dw = tl.dot(tl.trans(dz), x, dw)
+        if tile_n == 0:
+            db += tl.sum(dz.to(tl.float32), axis=0)
+    if tile_n == 0:
+        bo = tl.load(desc + 12)
+        tl.store(DB + bo + rows, db.to(DZ.dtype.element_ty), rows < outputs)
+    tl.store(
+        DW + wo + rows[:, None] * inputs + cols[None, :],
+        dw.to(DZ.dtype.element_ty),
+        (rows[:, None] < outputs) & (cols[None, :] < inputs),
+    )
+
+
+@triton.jit
 def _bias_gradient(DZ, DB, Descriptors, Tasks, BM: tl.constexpr, BN: tl.constexpr):
     task = tl.program_id(0)
     member = tl.load(Tasks + task * 2)
@@ -176,7 +231,7 @@ class RectangularFixedSlotPlan:
                 stride = d
             fw.append((xo, wo, yo, batch, h, d, stride, 1, 1, d, self.outputs, 0, bo))
             dx.append((yo, wo, xo, batch, d, h, self.outputs, 1, d, 1, stride, 0, 0))
-            dw.append((yo, xo, wo, h, d, batch, 1, self.outputs, stride, 1, d, 0, 0))
+            dw.append((yo, xo, wo, h, d, batch, 1, self.outputs, stride, 1, d, 0, bo))
             if i in self.active:
                 bt.extend((i, n) for n in range((h + 31) // 32))
             bo += h

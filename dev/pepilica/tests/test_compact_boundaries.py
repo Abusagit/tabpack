@@ -76,7 +76,7 @@ def test_compact_boundaries(embeddings, head, shared):
 
 @cuda
 @pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
-@pytest.mark.parametrize('outputs', [1, 3])
+@pytest.mark.parametrize('outputs', [1, 3, 128])
 @pytest.mark.parametrize('cached', [False, True])
 def test_grouped_head_gradients(dtype, outputs, cached):
     from tabpack_experimental.grouped_head import GroupedHead
@@ -128,31 +128,62 @@ def test_grouped_head_gradients(dtype, outputs, cached):
 @cuda
 @pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
 @pytest.mark.parametrize('outputs', [1, 3, 128])
+@pytest.mark.parametrize('cached', [False, True])
+def test_grouped_head_matches_linear_pack(dtype, outputs, cached):
+    from tabpack_experimental.grouped_head import GroupedHead
+    from tabpack_experimental.transfers import ActivationTransfer
+
+    widths = [64, 128]
+    n, batch = len(widths), 17
+    plan = ActivationTransfer(
+        [(batch, h) for h in widths],
+        (n, batch, max(widths)),
+        'cuda',
+        cached_head_tiles=cached,
+    )
+    native = pack_nn.LinearPack(widths, outputs, pack_size=n, device='cuda')
+    x = torch.randn(batch, sum(widths), device='cuda', dtype=dtype, requires_grad=True)
+    padded = torch.stack(
+        [F.pad(part, (0, max(widths) - part.size(1))) for part in x.split(widths, 1)]
+    )
+    with torch.autocast('cuda', dtype=dtype):
+        expected = native(padded)
+    params = (x, native.weight, native.bias)
+    actual = GroupedHead.apply(*params, plan)
+    torch.testing.assert_close(actual, expected, rtol=0.01, atol=0.002)
+
+    dy = torch.randn_like(expected)
+    grads = torch.autograd.grad(actual, params, dy)
+    reference = torch.autograd.grad(expected, params, dy)
+    for grad, target in zip(grads, reference, strict=True):
+        torch.testing.assert_close(grad, target, rtol=0.01, atol=0.002)
+
+
+@cuda
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+@pytest.mark.parametrize('outputs', [1, 3, 128])
 def test_grouped_head_bias_cancellation(dtype, outputs):
     from tabpack_experimental.grouped_head import GroupedHead
     from tabpack_experimental.transfers import ActivationTransfer
 
     n, batch, width = 2, 17, 128
     plan = ActivationTransfer([(batch, width)] * n, (n, batch, width), 'cuda')
-    native = pack_nn.LinearPack(width, outputs, pack_size=n, device='cuda')
-    with torch.no_grad():
-        native.weight.zero_()
-        native.weight[:, :, 0] = 1
-        native.weight[:, :, 1] = torch.finfo(dtype).eps / 4
-        native.bias.fill_(-1)
+    delta = torch.finfo(dtype).eps / 4
+    w = torch.zeros(n, outputs, width, device='cuda')
+    w[:, :, 0] = 1
+    w[:, :, 1] = delta
+    w.requires_grad_()
+    b = torch.full((n, outputs), -1.0, device='cuda', requires_grad=True)
     x = torch.ones(n, batch, width, device='cuda', dtype=dtype)
-    with torch.autocast('cuda', dtype=dtype):
-        expected = native(x)
-    params = (native.weight, native.bias)
-    actual = GroupedHead.apply(plan.pack(x, dtype), *params, plan)
-    # Rounding the product before the bias changes the ReLU gate.
+    actual = GroupedHead.apply(plan.pack(x, dtype), w, b, plan)
+
+    # Some baddbmm kernels lose delta before adding the bias. The exact
+    # (1 + delta) - 1 stays positive, so each row contributes one to dW and db.
+    expected = torch.full((n, batch, outputs), delta, device='cuda', dtype=dtype)
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
-    torch.testing.assert_close(
-        torch.autograd.grad(actual.relu().float().sum(), params),
-        torch.autograd.grad(expected.relu().float().sum(), params),
-        rtol=0,
-        atol=0,
-    )
+    dw, db = torch.autograd.grad(actual.relu().float().sum(), (w, b))
+    torch.testing.assert_close(dw, torch.full_like(w, batch), rtol=0, atol=0)
+    torch.testing.assert_close(db, torch.full_like(b, batch), rtol=0, atol=0)
 
 
 @cuda
